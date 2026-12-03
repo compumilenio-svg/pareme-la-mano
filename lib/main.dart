@@ -6,6 +6,7 @@ import 'bingo/bingo_pages.dart';
 import 'mente/mente_pages.dart';
 import 'radar/radar_pages.dart';
 import 'stick/stick_pages.dart';
+import 'cocina/cocina_pages.dart';
 import 'chess/chess_pages.dart';
 import 'cuarenta/cuarenta_page.dart';
 import 'galleta/galleta_pages.dart';
@@ -198,6 +199,17 @@ class MenuPage extends StatelessWidget {
                     'Pelea por oleadas con palo, saltos y esquives · jefes, armas y mejoras'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const StickMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('👩‍🍳', style: TextStyle(fontSize: 32)),
+                title: const Text('Cocina divertida'),
+                subtitle: const Text(
+                    'Cocina recetas de verdad paso a paso: refrigerador, hornillas, horno y más'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const CocinaMenuPage()),
                 ),
               ),
             ),
