@@ -2,7 +2,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../music.dart';
 import '../sfx.dart';
@@ -168,6 +167,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
   bool help = true;
   bool _ended = false;
   final Map<String, int> _lastSfx = {};
+  final TransformationController _view = TransformationController();
 
   Recipe get r => widget.recipe;
 
@@ -176,15 +176,13 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     super.initState();
     c = Cook(r);
     msg = '¡Vamos a cocinar ${r.name}! Primero lávate las manos 🧼';
-    SystemChrome.setPreferredOrientations(
-        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]).catchError((Object _) {});
     _ticker = createTicker(_tick)..start();
   }
 
   @override
   void dispose() {
     _ticker.dispose();
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values).catchError((Object _) {});
+    _view.dispose();
     super.dispose();
   }
 
@@ -781,9 +779,41 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
           Expanded(
             child: Stack(children: [
               Positioned.fill(
-                child: FittedBox(
-                  fit: BoxFit.contain,
-                  child: SizedBox(width: kSW, height: kSH, child: Stack(children: _sceneChildren())),
+                child: LayoutBuilder(builder: (ctx, bc) {
+                  final sc = min(1.5, bc.maxHeight / kSH);
+                  final ww = kSW * sc;
+                  final wh = kSH * sc;
+                  return InteractiveViewer(
+                    transformationController: _view,
+                    constrained: false,
+                    minScale: 0.7,
+                    maxScale: 2.5,
+                    boundaryMargin: EdgeInsets.zero,
+                    child: SizedBox(
+                      width: max(ww, bc.maxWidth),
+                      height: max(wh, bc.maxHeight),
+                      child: Center(
+                        child: SizedBox(
+                          width: ww,
+                          height: wh,
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: SizedBox(width: kSW, height: kSH, child: Stack(children: _sceneChildren())),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              Positioned(
+                right: 6,
+                bottom: 6,
+                child: FloatingActionButton.small(
+                  heroTag: 'cocina_reset',
+                  backgroundColor: Colors.white70,
+                  onPressed: () => _view.value = Matrix4.identity(),
+                  child: const Icon(Icons.zoom_out_map, color: Colors.black87),
                 ),
               ),
               if (showBar)
