@@ -1,6 +1,6 @@
 // Dibujo de la cocina y de los recipientes (todo con formas, sin imágenes).
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Step;
 
 const double kSW = 960;
 const double kSH = 320;
