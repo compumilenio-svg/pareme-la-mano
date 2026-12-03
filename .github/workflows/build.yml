@@ -117,6 +117,8 @@ jobs:
         run: dart run tool/radar_test.dart
       - name: Pruebas del Monigote de combate
         run: dart run tool/stick_test.dart
+      - name: Pruebas de Cocina divertida
+        run: dart run tool/cocina_test.dart
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
