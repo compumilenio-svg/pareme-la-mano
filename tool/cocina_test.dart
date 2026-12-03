@@ -74,6 +74,9 @@ void main() {
     check(ids.add(r.id), 'id repetido ${r.id}');
     for (final id in r.needs) {
       check(itemOf(id) != null, '${r.id}: no existe $id en el catálogo');
+      if (itemOf(id)?.kind == Kind.ing) {
+        check(r.qty.containsKey(id), '${r.id}: falta la cantidad de $id');
+      }
     }
     for (final s in r.steps) {
       if (s.k == SK.wait) check(s.t2 > s.t1 && s.t1 >= 0, '${r.id}: tiempos de espera');

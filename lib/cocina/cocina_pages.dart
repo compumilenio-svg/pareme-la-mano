@@ -403,7 +403,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
               Text(r.tip, style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 4, children: [
-                for (final id in uses) Chip(label: Text('${emojiOf(id)} ${itemOf(id)?.name ?? id}')),
+                for (final id in uses) Chip(label: Text('${emojiOf(id)} ${r.qty[id] ?? itemOf(id)?.name ?? id}')),
               ]),
               const Divider(),
               const Text('Receta paso a paso', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -469,7 +469,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(done ? '✅' : '${i + 1}.', style: const TextStyle(fontSize: 15)),
         const SizedBox(width: 8),
-        Expanded(child: Text('${describe(s)}$extra', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(decoration: done ? TextDecoration.lineThrough : null))),
+        Expanded(child: Text('${describe(s, r.qty)}$extra', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(decoration: done ? TextDecoration.lineThrough : null))),
       ]),
     );
   }
@@ -794,7 +794,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(it.emoji, style: TextStyle(fontSize: big ? 22 : 20)),
             const SizedBox(width: 4),
-            Text(it.name, style: TextStyle(fontSize: big ? 14 : 12, fontWeight: FontWeight.w600)),
+            Text(r.qty[id] ?? it.name, style: TextStyle(fontSize: big ? 14 : 12, fontWeight: FontWeight.w600)),
           ]),
         ),
       ),
@@ -826,7 +826,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     final showBar = c.waiting && s != null;
     final mq = MediaQuery.of(context).size;
     final portrait = mq.height > mq.width;
-    final hint = help && step != null && c.washed ? 'Ahora: ${describe(step)}' : '';
+    final hint = help && step != null && c.washed ? 'Ahora: ${describe(step, r.qty)}' : '';
     final sceneArea = Stack(children: [
       Positioned.fill(
         child: InteractiveViewer(

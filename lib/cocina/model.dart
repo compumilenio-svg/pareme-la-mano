@@ -98,7 +98,9 @@ class Recipe {
   final int level; // 1 fácil, 2 medio, 3 difícil
   final String tip;
   final List<Step> steps;
-  const Recipe(this.id, this.name, this.emoji, this.cat, this.level, this.tip, this.steps);
+  final Map<String, String> qty; // cantidades exactas de cada ingrediente
+  const Recipe(this.id, this.name, this.emoji, this.cat, this.level, this.tip, this.steps,
+      {this.qty = const {}});
 
   /// Objetos que hay que tomar, en el orden en que se usan.
   List<String> get needs {

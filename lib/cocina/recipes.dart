@@ -25,7 +25,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'plato', 'Sirve el huevo en el plato'),
     OFF('sarten'),
     P('sal', 'plato', 'Agrega una pizca de sal'),
-  ]),
+  ], qty: {'aceite': '2 cucharadas de aceite', 'huevos': '1 huevo', 'sal': 'una pizca de sal'}),
   Recipe('huevos_revueltos', 'Huevos revueltos', '🥚', Cat.desayuno, 1, 'Se revuelven sin parar para que queden cremosos y no se peguen.', [
     PF('plato', 'mesa'),
     P('tazon', 'mesa'),
@@ -42,7 +42,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Saca los huevos con la espátula'),
     P('espatula', 'plato', 'Sírvelos en el plato'),
-  ]),
+  ], qty: {'huevos': '2 huevos', 'sal': 'una pizca de sal', 'mantequilla': '1 cucharada de mantequilla'}),
   Recipe('tortilla_queso', 'Tortilla de huevo con queso', '🧀', Cat.desayuno, 2, 'La tortilla se dobla cuando está casi cuajada y el queso empieza a derretirse.', [
     PF('plato', 'mesa'),
     P('tazon', 'mesa'),
@@ -61,7 +61,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Desliza la espátula debajo de la tortilla'),
     P('espatula', 'plato', 'Sírvela en el plato'),
-  ]),
+  ], qty: {'huevos': '2 huevos', 'sal': 'una pizca de sal', 'aceite': '1 cucharada de aceite', 'queso': '3 cucharadas de queso rallado'}),
   Recipe('panqueques', 'Panqueques con miel', '🥞', Cat.desayuno, 2, 'Se voltean cuando aparecen burbujitas en la superficie.', [
     PF('plato', 'mesa'),
     P('tazon', 'mesa'),
@@ -82,7 +82,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'sarten', 'Saca el panqueque'),
     P('espatula', 'plato', 'Pásalo al plato'),
     P('miel', 'plato', 'Báñalo con miel'),
-  ]),
+  ], qty: {'harina': '1 taza de harina', 'azucar': '2 cucharadas de azúcar', 'huevos': '1 huevo', 'leche': '1 taza de leche', 'mantequilla': '1 cucharada de mantequilla', 'miel': '2 cucharadas de miel'}),
   Recipe('avena', 'Avena con leche', '🥣', Cat.desayuno, 1, 'La avena se revuelve para que no se pegue al fondo de la olla.', [
     PF('plato_hondo', 'mesa'),
     P('olla', 'hornilla'),
@@ -96,7 +96,7 @@ final List<Recipe> kRecipes = [
     COOK('olla', 3.0, 6.0, 'Cocina un poquito más', real: '5 minutos'),
     OFF('olla'),
     P('olla', 'plato_hondo', 'Sirve la avena en el plato hondo'),
-  ]),
+  ], qty: {'leche': '2 tazas de leche', 'avena': '½ taza de avena', 'azucar': '1 cucharada de azúcar', 'canela': 'una pizca de canela'}),
   Recipe('chocolate_caliente', 'Chocolate caliente', '☕', Cat.desayuno, 1, 'La leche se calienta despacio para que no se derrame al hervir.', [
     PF('taza', 'mesa'),
     P('olla', 'hornilla'),
@@ -109,7 +109,7 @@ final List<Recipe> kRecipes = [
     COOK('olla', 2.0, 5.0, 'Deja que se caliente un poco más', real: '2 minutos'),
     OFF('olla'),
     P('olla', 'taza', 'Sirve el chocolate en la taza'),
-  ]),
+  ], qty: {'leche': '1 taza de leche', 'cacao': '2 cucharadas de cacao en polvo', 'azucar': '1 cucharada de azúcar'}),
   Recipe('ensalada_mixta', 'Ensalada de lechuga y tomate', '🥗', Cat.entrada, 1, 'Las verduras se lavan y se cortan justo antes de servir para que estén crujientes.', [
     P('tazon', 'mesa'),
     P('lechuga', 'tabla'),
@@ -122,7 +122,7 @@ final List<Recipe> kRecipes = [
     P('aceite', 'tazon', 'Agrega un chorrito de aceite'),
     P('limones', 'tazon', 'Exprime unas gotas de limón'),
     TAP('cuchara', 'tazon', 4, 'Mezcla la ensalada'),
-  ]),
+  ], qty: {'lechuga': '1 taza de lechuga', 'tomate': '1 tomate', 'sal': 'una pizca de sal', 'aceite': '1 cucharada de aceite', 'limones': '½ limón'}),
   Recipe('papas_fritas', 'Papas fritas', '🍟', Cat.entrada, 2, 'Las papas se fríen en aceite bien caliente hasta que estén doradas y crujientes.', [
     PF('plato', 'mesa'),
     P('papas', 'tabla'),
@@ -137,7 +137,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'sarten', 'Saca las papas doradas con la espátula'),
     P('espatula', 'plato', 'Sírvelas en el plato'),
     P('sal', 'plato', 'Espolvorea sal'),
-  ]),
+  ], qty: {'papas': '3 papas medianas', 'aceite': '1 taza de aceite', 'sal': 'una pizca de sal'}),
   Recipe('ensalada_frutas', 'Ensalada de frutas', '🍎', Cat.entrada, 1, 'Una ensalada de frutas es fresca y sin cocinar. ¡Usa frutas de colores!', [
     P('tazon', 'mesa'),
     P('manzanas', 'tabla'),
@@ -151,7 +151,7 @@ final List<Recipe> kRecipes = [
     P('fresas', 'tazon'),
     P('miel', 'tazon', 'Agrega un chorrito de miel'),
     TAP('cuchara', 'tazon', 4, 'Mezcla suavemente'),
-  ]),
+  ], qty: {'manzanas': '1 manzana', 'bananos': '1 banano', 'fresas': '6 fresas', 'miel': '1 cucharada de miel'}),
   Recipe('choclo_queso', 'Choclo con queso', '🌽', Cat.entrada, 1, 'El choclo se cocina en agua con sal y se come calientito con queso.', [
     PF('plato', 'mesa'),
     P('olla', 'hornilla'),
@@ -165,7 +165,7 @@ final List<Recipe> kRecipes = [
     P('pinzas', 'olla', 'Saca el choclo con las pinzas'),
     P('pinzas', 'plato', 'Ponlo en el plato'),
     P('queso', 'plato', 'Acompáñalo con queso'),
-  ]),
+  ], qty: {'agua': '4 tazas de agua', 'sal': 'una pizca de sal', 'maiz': '2 choclos', 'queso': '50 g de queso'}),
   Recipe('sandwich', 'Sándwich de jamón y queso', '🥪', Cat.entrada, 1, 'Un sándwich no necesita fuego. ¡Ideal para empezar a cocinar!', [
     P('plato', 'mesa'),
     P('pan', 'plato', 'Pon el pan en el plato'),
@@ -173,7 +173,7 @@ final List<Recipe> kRecipes = [
     P('queso', 'plato'),
     P('lechuga', 'plato', 'Agrega una hoja de lechuga'),
     TAP('manos', 'plato', 2, 'Cierra el sándwich presionando con tus manos'),
-  ]),
+  ], qty: {'pan': '2 rebanadas de pan', 'jamon': '2 lonjas de jamón', 'queso': '1 lonja de queso', 'lechuga': '1 hoja de lechuga'}),
   Recipe('sopa_fideos', 'Sopa de fideos', '🍜', Cat.sopa, 2, 'Los fideos se echan cuando el caldo ya está hirviendo.', [
     PF('plato_hondo', 'mesa'),
     P('cebolla', 'tabla'),
@@ -193,7 +193,7 @@ final List<Recipe> kRecipes = [
     OFF('olla'),
     P('cucharon', 'olla', 'Sirve con el cucharón'),
     P('cucharon', 'plato_hondo', 'Vierte la sopa en el plato hondo'),
-  ]),
+  ], qty: {'cebolla': '¼ de cebolla', 'zanahoria': '1 zanahoria', 'agua': '4 tazas de agua', 'sal': '1 cucharadita de sal', 'fideos': '½ taza de fideos'}),
   Recipe('crema_zanahoria', 'Crema de zanahoria', '🥕', Cat.sopa, 3, 'Para la crema se cocinan las verduras y luego se licúan hasta que queden suaves.', [
     PF('plato_hondo', 'mesa'),
     P('zanahoria', 'tabla'),
@@ -215,7 +215,7 @@ final List<Recipe> kRecipes = [
     OFF('licuadora', say: 'Apaga la licuadora'),
     P('licuadora', 'plato_hondo', 'Sirve la crema en el plato hondo'),
     P('leche', 'plato_hondo', 'Agrega un chorrito de leche'),
-  ]),
+  ], qty: {'zanahoria': '3 zanahorias', 'cebolla': '½ cebolla', 'agua': '2 tazas de agua', 'sal': '½ cucharadita de sal', 'leche': '½ taza de leche'}),
   Recipe('sopa_pollo', 'Sopa de pollo con verduras', '🍗', Cat.sopa, 3, 'El pollo se cocina en el agua para que suelte todo su sabor.', [
     PF('plato_hondo', 'mesa'),
     P('olla', 'hornilla'),
@@ -235,7 +235,7 @@ final List<Recipe> kRecipes = [
     OFF('olla'),
     P('cucharon', 'olla', 'Sirve con el cucharón'),
     P('cucharon', 'plato_hondo', 'Vierte la sopa en el plato hondo'),
-  ]),
+  ], qty: {'agua': '5 tazas de agua', 'pollo': '1 pechuga de pollo', 'sal': '1 cucharadita de sal', 'papas': '2 papas', 'zanahoria': '1 zanahoria'}),
   Recipe('locro_papa', 'Locro de papa', '🥔', Cat.sopa, 2, 'El locro es una sopa cremosa de papa típica de Ecuador. Se sirve con queso y aguacate.', [
     PF('plato_hondo', 'mesa'),
     P('cebolla', 'tabla'),
@@ -260,7 +260,7 @@ final List<Recipe> kRecipes = [
     P('cucharon', 'plato_hondo', 'Vierte el locro en el plato hondo'),
     P('queso', 'plato_hondo', 'Agrega queso'),
     P('aguacate', 'plato_hondo', 'Decora con aguacate'),
-  ]),
+  ], qty: {'cebolla': '½ cebolla', 'papas': '4 papas', 'aceite': '1 cucharada de aceite', 'agua': '4 tazas de agua', 'sal': '1 cucharadita de sal', 'leche': '1 taza de leche', 'queso': '100 g de queso', 'aguacate': '1 aguacate'}),
   Recipe('arroz_blanco', 'Arroz blanco', '🍚', Cat.guarnicion, 1, 'El arroz lleva el doble de agua que de arroz y se cocina hasta que se seque.', [
     PF('plato', 'mesa'),
     P('olla', 'hornilla'),
@@ -275,7 +275,7 @@ final List<Recipe> kRecipes = [
     OFF('olla'),
     P('cuchara', 'olla', 'Sirve el arroz con la cuchara'),
     P('cuchara', 'plato', 'Ponlo en el plato'),
-  ]),
+  ], qty: {'aceite': '1 cucharada de aceite', 'arroz': '1 taza de arroz', 'agua': '2 tazas de agua', 'sal': '½ cucharadita de sal'}),
   Recipe('pure_papa', 'Puré de papa', '🥔', Cat.guarnicion, 2, 'Las papas se hierven hasta que estén suaves y se aplastan con mantequilla y leche.', [
     PF('plato', 'mesa'),
     P('papas', 'tabla'),
@@ -296,7 +296,7 @@ final List<Recipe> kRecipes = [
     TAP('cuchara', 'tazon', 4, 'Mezcla hasta que esté cremoso'),
     P('cuchara', 'tazon', 'Toma una porción de puré con la cuchara'),
     P('cuchara', 'plato', 'Sírvelo en el plato'),
-  ]),
+  ], qty: {'papas': '4 papas', 'agua': '3 tazas de agua', 'sal': '½ cucharadita de sal', 'mantequilla': '2 cucharadas de mantequilla', 'leche': '½ taza de leche'}),
   Recipe('maduro_frito', 'Maduro frito', '🍌', Cat.guarnicion, 1, 'El plátano maduro es dulce y se fríe hasta que queda doradito.', [
     PF('plato', 'mesa'),
     P('maduro', 'tabla'),
@@ -310,7 +310,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Sácalos con la espátula'),
     P('espatula', 'plato', 'Sírvelos en el plato'),
-  ]),
+  ], qty: {'maduro': '2 plátanos maduros', 'aceite': '3 cucharadas de aceite'}),
   Recipe('verduras_salteadas', 'Verduras salteadas', '🥦', Cat.guarnicion, 1, 'Saltear es cocinar rápido y moviendo las verduras para que queden tiernas y con color.', [
     PF('plato', 'mesa'),
     P('zanahoria', 'tabla'),
@@ -329,7 +329,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Saca las verduras'),
     P('espatula', 'plato', 'Sírvelas en el plato'),
-  ]),
+  ], qty: {'zanahoria': '1 zanahoria', 'brocoli': '1 taza de brócoli', 'aceite': '1 cucharada de aceite', 'sal': 'una pizca de sal'}),
   Recipe('patacones', 'Patacones', '🍌', Cat.guarnicion, 2, 'Los patacones se fríen dos veces: primero se ablandan, luego se aplastan y se fríen otra vez.', [
     PF('plato', 'mesa'),
     P('verde', 'tabla'),
@@ -349,7 +349,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'sarten', 'Sácalos con la espátula'),
     P('espatula', 'plato', 'Sírvelos en el plato'),
     P('sal', 'plato', 'Agrega un poquito de sal'),
-  ]),
+  ], qty: {'verde': '2 plátanos verdes', 'aceite': '1 taza de aceite', 'sal': 'una pizca de sal'}),
   Recipe('pollo_plancha', 'Pollo a la plancha', '🍗', Cat.fuerte, 2, 'El pollo debe cocinarse bien por los dos lados. Nunca se come crudo.', [
     PF('plato', 'mesa'),
     P('pollo', 'tabla'),
@@ -367,7 +367,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Saca el pollo'),
     P('espatula', 'plato', 'Sírvelo en el plato'),
-  ]),
+  ], qty: {'pollo': '1 pechuga de pollo', 'sal': '½ cucharadita de sal', 'pimienta': 'una pizca de pimienta', 'aceite': '1 cucharada de aceite'}),
   Recipe('espagueti_salsa', 'Espagueti con salsa de tomate', '🍝', Cat.fuerte, 2, 'La salsa y la pasta se cocinan por separado y se juntan en el plato.', [
     PF('plato', 'mesa'),
     P('cebolla', 'tabla'),
@@ -396,7 +396,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'sarten', 'Saca la salsa con la espátula'),
     P('espatula', 'plato', 'Ponla encima de la pasta'),
     P('queso', 'plato', 'Espolvorea queso'),
-  ]),
+  ], qty: {'cebolla': '¼ de cebolla', 'tomate': '2 tomates', 'aceite': '1 cucharada de aceite', 'sal': '1 cucharadita de sal', 'agua': '6 tazas de agua', 'espagueti': '200 g de espagueti', 'queso': '2 cucharadas de queso rallado'}),
   Recipe('hamburguesa', 'Hamburguesa', '🍔', Cat.fuerte, 2, 'La carne molida se cocina bien por los dos lados hasta que no quede rosada.', [
     PF('plato', 'mesa'),
     P('carne', 'tabla'),
@@ -419,7 +419,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'plato', 'Ponla sobre el pan'),
     P('lechuga', 'plato', 'Agrega lechuga'),
     P('tomate', 'plato', 'Agrega el tomate'),
-  ]),
+  ], qty: {'carne': '150 g de carne molida', 'sal': 'una pizca de sal', 'tomate': '2 rodajas de tomate', 'aceite': '1 cucharada de aceite', 'queso': '1 lonja de queso', 'panecillo': '1 pan de hamburguesa', 'lechuga': '1 hoja de lechuga'}),
   Recipe('pescado_frito', 'Pescado frito', '🐟', Cat.fuerte, 2, 'El pescado se cocina rápido. Se voltea una sola vez para que no se rompa.', [
     PF('plato', 'mesa'),
     P('pescado', 'tabla'),
@@ -437,7 +437,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Saca el pescado'),
     P('espatula', 'plato', 'Sírvelo en el plato'),
-  ]),
+  ], qty: {'pescado': '1 filete de pescado', 'sal': 'una pizca de sal', 'limones': '½ limón', 'harina': '3 cucharadas de harina', 'aceite': '½ taza de aceite'}),
   Recipe('salchipapa', 'Salchipapa', '🌭', Cat.fuerte, 2, 'Papas fritas con salchicha: ¡un plato muy querido! Se fríe primero la papa.', [
     PF('plato', 'mesa'),
     P('papas', 'tabla'),
@@ -457,7 +457,7 @@ final List<Recipe> kRecipes = [
     P('espatula', 'plato', 'Sírvelo en el plato'),
     P('salsa_tomate', 'plato', 'Agrega salsa de tomate'),
     P('sal', 'plato'),
-  ]),
+  ], qty: {'papas': '3 papas', 'salchichas': '2 salchichas', 'aceite': '1 taza de aceite', 'salsa_tomate': '2 cucharadas de salsa de tomate', 'sal': 'una pizca de sal'}),
   Recipe('pizza', 'Pizza casera', '🍕', Cat.fuerte, 3, 'El horno se enciende antes para que esté bien caliente cuando entre la pizza.', [
     PF('plato', 'mesa'),
     ON('horno', say: 'Precalienta el horno a 200 °C', n: 200),
@@ -478,7 +478,7 @@ final List<Recipe> kRecipes = [
     OFF('horno', say: 'Apaga el horno'),
     P('espatula', 'bandeja', 'Saca la pizza con la espátula'),
     P('espatula', 'plato', 'Sírvela en el plato'),
-  ]),
+  ], qty: {'harina': '2 tazas de harina', 'sal': '½ cucharadita de sal', 'agua': '¾ de taza de agua', 'aceite': '2 cucharadas de aceite', 'salsa_tomate': '4 cucharadas de salsa de tomate', 'jamon': '4 lonjas de jamón', 'queso': '1 taza de queso rallado'}),
   Recipe('bistec_encebollado', 'Bistec encebollado', '🥩', Cat.fuerte, 2, 'La carne se sella en la sartén caliente y se cocina con cebolla.', [
     PF('plato', 'mesa'),
     P('cebolla', 'tabla'),
@@ -497,7 +497,7 @@ final List<Recipe> kRecipes = [
     OFF('sarten'),
     P('espatula', 'sarten', 'Saca el bistec con la cebolla'),
     P('espatula', 'plato', 'Sírvelo en el plato'),
-  ]),
+  ], qty: {'cebolla': '1 cebolla', 'carne': '1 bistec de carne', 'sal': 'una pizca de sal', 'aceite': '1 cucharada de aceite'}),
   Recipe('jugo_naranja', 'Jugo de naranja', '🍊', Cat.jugo, 1, 'El jugo de naranja es mejor recién exprimido.', [
     PF('vaso', 'mesa'),
     P('jarra', 'mesa'),
@@ -508,7 +508,7 @@ final List<Recipe> kRecipes = [
     P('azucar', 'jarra'),
     TAP('cuchara', 'jarra', 4, 'Revuelve el jugo'),
     P('jarra', 'vaso', 'Sirve el jugo en el vaso'),
-  ]),
+  ], qty: {'naranjas': '4 naranjas', 'azucar': '1 cucharada de azúcar'}),
   Recipe('limonada', 'Limonada con hielo', '🍋', Cat.jugo, 1, 'La limonada lleva limón, agua y azúcar. ¡Bien fría es mejor!', [
     PF('vaso', 'mesa'),
     P('jarra', 'mesa'),
@@ -521,7 +521,7 @@ final List<Recipe> kRecipes = [
     TAP('cuchara', 'jarra', 5, 'Revuelve bien'),
     P('hielo', 'jarra'),
     P('jarra', 'vaso', 'Sirve la limonada en el vaso'),
-  ]),
+  ], qty: {'limones': '3 limones', 'agua': '3 tazas de agua', 'azucar': '3 cucharadas de azúcar', 'hielo': '4 cubos de hielo'}),
   Recipe('batido_fresa', 'Batido de fresa', '🍓', Cat.jugo, 2, 'Las frutas se cortan en trozos pequeños para que la licuadora trabaje mejor.', [
     PF('vaso', 'mesa'),
     P('licuadora', 'mesa'),
@@ -535,7 +535,7 @@ final List<Recipe> kRecipes = [
     COOK('licuadora', 3.0, 5.0, 'Licúa hasta que quede suave', real: '1 minuto'),
     OFF('licuadora', say: 'Apaga la licuadora'),
     P('licuadora', 'vaso', 'Sirve el batido en el vaso'),
-  ]),
+  ], qty: {'fresas': '8 fresas', 'leche': '1 taza de leche', 'azucar': '1 cucharada de azúcar', 'hielo': '3 cubos de hielo'}),
   Recipe('jugo_pina', 'Jugo de piña', '🍍', Cat.jugo, 1, 'La piña se pela y se corta en trozos antes de licuarla con agua.', [
     PF('vaso', 'mesa'),
     P('licuadora', 'mesa'),
@@ -548,7 +548,7 @@ final List<Recipe> kRecipes = [
     COOK('licuadora', 3.0, 5.0, 'Licúa hasta que quede suave', real: '1 minuto'),
     OFF('licuadora', say: 'Apaga la licuadora'),
     P('licuadora', 'vaso', 'Sirve el jugo en el vaso'),
-  ]),
+  ], qty: {'pina': '3 rodajas de piña', 'agua': '2 tazas de agua', 'azucar': '2 cucharadas de azúcar'}),
   Recipe('batido_banano', 'Batido de banano', '🍌', Cat.jugo, 1, 'El banano maduro da un batido dulce y cremoso.', [
     PF('vaso', 'mesa'),
     P('licuadora', 'mesa'),
@@ -562,7 +562,7 @@ final List<Recipe> kRecipes = [
     COOK('licuadora', 3.0, 5.0, 'Licúa hasta que quede cremoso', real: '1 minuto'),
     OFF('licuadora', say: 'Apaga la licuadora'),
     P('licuadora', 'vaso', 'Sirve el batido en el vaso'),
-  ]),
+  ], qty: {'bananos': '2 bananos', 'leche': '1 taza de leche', 'miel': '1 cucharada de miel', 'hielo': '3 cubos de hielo'}),
   Recipe('arroz_leche', 'Arroz con leche', '🍚', Cat.postre, 2, 'Se cocina despacio y se revuelve mucho hasta que espese.', [
     PF('plato_hondo', 'mesa'),
     P('olla', 'hornilla'),
@@ -578,7 +578,7 @@ final List<Recipe> kRecipes = [
     OFF('olla'),
     P('cucharon', 'olla', 'Sirve con el cucharón'),
     P('cucharon', 'plato_hondo', 'Vierte el arroz con leche en el plato hondo'),
-  ]),
+  ], qty: {'agua': '1 taza de agua', 'arroz': '½ taza de arroz', 'canela': '1 rama de canela', 'leche': '2 tazas de leche', 'azucar': '4 cucharadas de azúcar'}),
   Recipe('galletas_chocolate', 'Galletas de chocolate', '🍪', Cat.postre, 3, 'Las galletas se hornean hasta que los bordes se doren. ¡Al salir están blanditas!', [
     PF('plato', 'mesa'),
     ON('horno', say: 'Precalienta el horno a 180 °C', n: 180),
@@ -598,7 +598,7 @@ final List<Recipe> kRecipes = [
     OFF('horno', say: 'Apaga el horno'),
     P('espatula', 'bandeja', 'Saca las galletas con la espátula'),
     P('espatula', 'plato', 'Sírvelas en el plato'),
-  ]),
+  ], qty: {'mantequilla': '100 g de mantequilla', 'azucar': '½ taza de azúcar', 'huevos': '1 huevo', 'harina': '1½ tazas de harina', 'chocolate': '½ taza de chispas de chocolate'}),
   Recipe('pastel_vainilla', 'Pastel de vainilla', '🎂', Cat.postre, 3, 'El pastel necesita un horno bien caliente y paciencia para que suba parejo.', [
     PF('plato', 'mesa'),
     ON('horno', say: 'Precalienta el horno a 180 °C', n: 180),
@@ -618,7 +618,7 @@ final List<Recipe> kRecipes = [
     OFF('horno', say: 'Apaga el horno'),
     P('espatula', 'molde', 'Saca una porción con la espátula'),
     P('espatula', 'plato', 'Sírvela en el plato'),
-  ]),
+  ], qty: {'mantequilla': '100 g de mantequilla', 'azucar': '1 taza de azúcar', 'huevos': '3 huevos', 'harina': '2 tazas de harina', 'leche': '1 taza de leche', 'vainilla': '1 cucharadita de vainilla'}),
   Recipe('banano_chocolate', 'Banano con chocolate', '🍫', Cat.postre, 1, 'El chocolate se derrite a fuego bajo, sin dejar de revolver.', [
     P('plato', 'mesa'),
     P('bananos', 'tabla'),
@@ -631,7 +631,7 @@ final List<Recipe> kRecipes = [
     TAP('cuchara', 'olla', 3, 'Revuelve el chocolate'),
     OFF('olla'),
     P('olla', 'plato', 'Báñalo con el chocolate derretido'),
-  ]),
+  ], qty: {'bananos': '2 bananos', 'chocolate': '3 cucharadas de chispas de chocolate'}),
   Recipe('gelatina', 'Gelatina de fresa', '🍮', Cat.postre, 2, 'La gelatina necesita agua caliente y varias horas en el refrigerador.', [
     P('olla', 'hornilla'),
     P('agua', 'olla'),
@@ -644,5 +644,5 @@ final List<Recipe> kRecipes = [
     P('olla', 'tazon', 'Vierte la mezcla en el tazón'),
     REST(5.0, 9.0, 'Déjala enfriar en el refrigerador', real: '4 horas'),
     P('fresas', 'tazon', 'Decora con fresas'),
-  ]),
+  ], qty: {'agua': '2 tazas de agua', 'gelatina': '1 sobre de gelatina de fresa', 'fresas': '6 fresas'}),
 ];

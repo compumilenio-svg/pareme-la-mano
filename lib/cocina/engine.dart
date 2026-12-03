@@ -10,14 +10,15 @@ class Res {
   const Res(this.ok, this.msg, this.kind);
 }
 
-String describe(Step s) {
-  if (s.say.isNotEmpty) return s.say;
+String describe(Step s, [Map<String, String> q = const {}]) {
+  final mine = (s.k == SK.put && itemOf(s.a)?.kind == Kind.ing) ? q[s.a] : null;
+  if (s.say.isNotEmpty) return mine == null ? s.say : '${s.say} ($mine)';
   switch (s.k) {
     case SK.put:
       if (isStation(s.b)) {
-        return 'Pon ${dn(s.a)} en ${stationName(s.b)}';
+        return 'Pon ${mine ?? dn(s.a)} en ${stationName(s.b)}';
       }
-      return 'Echa ${dn(s.a)} en ${dn(s.b)}';
+      return 'Echa ${mine ?? dn(s.a)} en ${dn(s.b)}';
     case SK.turn:
       if (s.a == 'horno') {
         return s.on ? 'Enciende el horno a ${s.n} °C' : 'Apaga el horno';
@@ -162,13 +163,13 @@ class Cook {
     if (taken.contains(id)) return Res(false, 'Ya tomaste ${it.dn}.', 'info');
     taken.add(id);
     if (it.kind == Kind.ing) where[id] = 'bandeja';
-    return Res(true, 'Tomaste ${it.dn} ${it.emoji}', 'take');
+    return Res(true, 'Tomaste ${r.qty[id] ?? it.dn} ${it.emoji}', 'take');
   }
 
   Res _wrong() {
     mistakes++;
     final e = exp;
-    return Res(false, e == null ? 'Ya terminaste.' : 'Todavía no. Ahora toca: ${describe(e)}', 'bad');
+    return Res(false, e == null ? 'Ya terminaste.' : 'Todavía no. Ahora toca: ${describe(e, r.qty)}', 'bad');
   }
 
   /// Si el paso actual es una espera, comprueba que esté en su punto.
