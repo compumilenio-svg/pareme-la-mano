@@ -168,6 +168,9 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
   bool _ended = false;
   final Map<String, int> _lastSfx = {};
   final TransformationController _view = TransformationController();
+  final ScrollController _scroll = ScrollController();
+  int _lastIdx = -1;
+  static const double _rowH = 52;
 
   Recipe get r => widget.recipe;
 
@@ -183,6 +186,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
   void dispose() {
     _ticker.dispose();
     _view.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -413,6 +417,45 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     );
   }
 
+  Widget _recipePanel() {
+    final e = c.expIdx;
+    if (e != _lastIdx) {
+      _lastIdx = e;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scroll.hasClients) return;
+        final off = ((e - 1) * _rowH).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
+        _scroll.animateTo(off, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      });
+    }
+    return Container(
+      color: const Color(0xFFFFF8E1),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+          child: Row(children: [
+            Text('📖 Receta', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(r.tip,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Colors.black54)),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ListView.builder(
+            controller: _scroll,
+            itemExtent: _rowH,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            itemCount: r.steps.length,
+            itemBuilder: (_, i) => _stepRow(i, r.steps[i], i == e && help),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _stepRow(int i, Step s, bool current) {
     final done = s.free ? c.freeDone.contains(i) : (c.idx >= r.steps.length || i < c.idx);
     final extra = s.k == SK.wait && s.real.isNotEmpty ? '  (≈ ${s.real})' : (s.free ? '  (cuando quieras)' : '');
@@ -426,7 +469,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(done ? '✅' : '${i + 1}.', style: const TextStyle(fontSize: 15)),
         const SizedBox(width: 8),
-        Expanded(child: Text('${describe(s)}$extra', style: TextStyle(decoration: done ? TextDecoration.lineThrough : null))),
+        Expanded(child: Text('${describe(s)}$extra', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(decoration: done ? TextDecoration.lineThrough : null))),
       ]),
     );
   }
@@ -730,7 +773,65 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     final step = c.exp;
     final s = c.cur;
     final showBar = c.waiting && s != null;
+    final mq = MediaQuery.of(context).size;
+    final portrait = mq.height > mq.width;
     final hint = help && step != null && c.washed ? 'Ahora: ${describe(step)}' : '';
+    final sceneArea = Stack(children: [
+      Positioned.fill(
+        child: InteractiveViewer(
+          transformationController: _view,
+          minScale: 1,
+          maxScale: 3,
+          boundaryMargin: EdgeInsets.zero,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(width: kSW, height: kSH, child: Stack(children: _sceneChildren())),
+          ),
+        ),
+      ),
+      Positioned(
+        right: 4,
+        bottom: 4,
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: FloatingActionButton.small(
+            heroTag: 'cocina_reset',
+            backgroundColor: Colors.white70,
+            onPressed: () => _view.value = Matrix4.identity(),
+            child: const Icon(Icons.zoom_out_map, size: 18, color: Colors.black87),
+          ),
+        ),
+      ),
+              if (showBar)
+                Positioned(
+                  top: 4,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      width: 260,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(s.say.isNotEmpty ? s.say : 'Espera…',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: 12,
+                          child: CustomPaint(
+                            size: const Size(240, 12),
+                            painter: WaitBarPainter(s.t1, s.t2,
+                                s.vessel.isNotEmpty ? c.burnAt(s) : s.t2 + (s.t2 - s.t1) + 4, c.waitT),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+    ]);
     return Scaffold(
       backgroundColor: const Color(0xFF3E2723),
       body: SafeArea(
@@ -776,76 +877,11 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ),
-          Expanded(
-            child: Stack(children: [
-              Positioned.fill(
-                child: LayoutBuilder(builder: (ctx, bc) {
-                  final sc = min(1.5, bc.maxHeight / kSH);
-                  final ww = kSW * sc;
-                  final wh = kSH * sc;
-                  return InteractiveViewer(
-                    transformationController: _view,
-                    constrained: false,
-                    minScale: 0.7,
-                    maxScale: 2.5,
-                    boundaryMargin: EdgeInsets.zero,
-                    child: SizedBox(
-                      width: max(ww, bc.maxWidth),
-                      height: max(wh, bc.maxHeight),
-                      child: Center(
-                        child: SizedBox(
-                          width: ww,
-                          height: wh,
-                          child: FittedBox(
-                            fit: BoxFit.contain,
-                            child: SizedBox(width: kSW, height: kSH, child: Stack(children: _sceneChildren())),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: FloatingActionButton.small(
-                  heroTag: 'cocina_reset',
-                  backgroundColor: Colors.white70,
-                  onPressed: () => _view.value = Matrix4.identity(),
-                  child: const Icon(Icons.zoom_out_map, color: Colors.black87),
-                ),
-              ),
-              if (showBar)
-                Positioned(
-                  top: 4,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      width: 260,
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(s.say.isNotEmpty ? s.say : 'Espera…',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 12)),
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          height: 12,
-                          child: CustomPaint(
-                            size: const Size(240, 12),
-                            painter: WaitBarPainter(s.t1, s.t2,
-                                s.vessel.isNotEmpty ? c.burnAt(s) : s.t2 + (s.t2 - s.t1) + 4, c.waitT),
-                          ),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ),
-            ]),
-          ),
+          if (portrait) ...[
+            Expanded(child: _recipePanel()),
+            AspectRatio(aspectRatio: kSW / kSH, child: sceneArea),
+          ] else
+            Expanded(child: sceneArea),
           Container(
             color: const Color(0xFFFFF3E0),
             height: 50,
