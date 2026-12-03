@@ -417,60 +417,6 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     );
   }
 
-  static const List<List<Object>> _zones = [
-    ['🧊 Refri', Rect.fromLTWH(0, 0, 150, 320)],
-    ['🥫 Alacena', Rect.fromLTWH(140, 0, 250, 260)],
-    ['🔪 Tabla y mesa', Rect.fromLTWH(240, 100, 370, 160)],
-    ['🔥 Estufa y horno', Rect.fromLTWH(590, 20, 240, 300)],
-    ['🧼 Lavaplatos', Rect.fromLTWH(800, 100, 160, 220)],
-    ['🍴 Cajón y gabinete', Rect.fromLTWH(140, 200, 270, 120)],
-  ];
-
-  void _zoomTo(Rect z, double vw) {
-    final vh = vw * kSH / kSW;
-    final b = vw / kSW;
-    final k = min(min(vw / (z.width * b), vh / (z.height * b)), 3.0).clamp(1.0, 3.0).toDouble();
-    final cx = z.center.dx * b;
-    final cy = z.center.dy * b;
-    final tx = (vw / 2 - cx * k).clamp(vw - vw * k, 0.0).toDouble();
-    final ty = (vh / 2 - cy * k).clamp(vh - vh * k, 0.0).toDouble();
-    _view.value = Matrix4.identity()
-      ..setEntry(0, 0, k)
-      ..setEntry(1, 1, k)
-      ..setEntry(0, 3, tx)
-      ..setEntry(1, 3, ty);
-  }
-
-  Widget _zoneRow(double vw) {
-    return Container(
-      height: 46,
-      color: const Color(0xFF5D4037),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              backgroundColor: Colors.white,
-              label: const Text('⤢ Todo'),
-              onPressed: () => _view.value = Matrix4.identity(),
-            ),
-          ),
-          for (final z in _zones)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ActionChip(
-                backgroundColor: const Color(0xFFFFE0B2),
-                label: Text(z[0] as String),
-                onPressed: () => _zoomTo(z[1] as Rect, vw),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _recipePanel() {
     final e = c.expIdx;
     if (e != _lastIdx) {
@@ -721,6 +667,57 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     );
   }
 
+
+  List<Widget> _sceneChildrenV() {
+    final g = _glowStore();
+    final burners = [for (final b in kVBurner) false];
+    final onH = c.onStation('hornilla');
+    for (var i = 0; i < onH.length && i < 4; i++) {
+      burners[i] = c.lit.contains(onH[i]);
+    }
+    final out = <Widget>[
+      Positioned.fill(child: CustomPaint(painter: KitchenPainterV(t, burners, c.lit.contains('horno')))),
+      _hit(const Rect.fromLTWH(4, 4, 124, 236), () => _openStore(kRefri), glow: g == kRefri),
+      _hit(const Rect.fromLTWH(136, 4, 260, 78), () => _openStore(kAlacena), glow: g == kAlacena),
+      _hit(const Rect.fromLTWH(136, 88, 84, 66), () => _openStore(kFrutero), glow: g == kFrutero),
+      _hit(const Rect.fromLTWH(226, 88, 84, 66), () => _openStore(kCajon), glow: g == kCajon),
+      _hit(const Rect.fromLTWH(316, 88, 80, 66), () => _openStore(kGabinete), glow: g == kGabinete),
+      _hit(const Rect.fromLTWH(136, 160, 260, 70), () => _openStore(kGrifo), glow: g == kGrifo),
+      _hit(const Rect.fromLTWH(136, 238, 260, 68), () => _act('tabla')),
+      _hit(const Rect.fromLTWH(136, 312, 260, 284), () => _act('mesa')),
+      for (var i = 0; i < 4; i++)
+        _hit(Rect.fromCenter(center: kVBurner[i], width: 58, height: 58), () => _burner(i)),
+      _hit(const Rect.fromLTWH(4, 418, 124, 176), _oven),
+    ];
+    final tabla = [for (final e in c.where.entries) if (e.value == 'tabla') emojiOf(e.key)];
+    if (tabla.isNotEmpty) {
+      out.add(Positioned(
+          left: 150,
+          top: 258,
+          child: IgnorePointer(child: Text(tabla.take(7).join(), style: const TextStyle(fontSize: 26)))));
+    }
+    final mesa = [for (final e in c.where.entries) if (e.value == 'mesa') emojiOf(e.key)];
+    if (mesa.isNotEmpty) {
+      out.add(Positioned(
+          left: 146,
+          top: 556,
+          child: IgnorePointer(child: Text(mesa.take(8).join(), style: const TextStyle(fontSize: 24)))));
+    }
+    final h = c.onStation('hornilla');
+    for (var i = 0; i < h.length && i < 4; i++) {
+      out.add(_vessel(h[i], kVBurner[i].dx - 24, kVBurner[i].dy - 22, scale: 0.8));
+    }
+    final m = c.onStation('mesa');
+    for (var i = 0; i < m.length && i < 4; i++) {
+      out.add(_vessel(m[i], kVMesa[i].dx - 36, kVMesa[i].dy - 34, scale: 1.2));
+    }
+    final o = c.onStation('horno');
+    for (var i = 0; i < o.length && i < 2; i++) {
+      out.add(_vessel(o[i], 34, 462 + i * 40.0, scale: 0.9));
+    }
+    return out;
+  }
+
   List<Widget> _sceneChildren() {
     final g = _glowStore();
     final burners = [for (final v in kBurnerX) false];
@@ -784,7 +781,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
         onTap: () => _selectChip(id),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          padding: EdgeInsets.symmetric(horizontal: big ? 12 : 8, vertical: big ? 8 : 3),
+          padding: EdgeInsets.symmetric(horizontal: big ? 10 : 8, vertical: big ? 5 : 3),
           decoration: BoxDecoration(
             color: isSel ? const Color(0xFFFFE082) : Colors.white,
             borderRadius: BorderRadius.circular(14),
@@ -795,9 +792,9 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
                 width: isSel || glow ? 3 : 1.5),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(it.emoji, style: TextStyle(fontSize: big ? 26 : 20)),
+            Text(it.emoji, style: TextStyle(fontSize: big ? 22 : 20)),
             const SizedBox(width: 4),
-            Text(it.name, style: TextStyle(fontSize: big ? 15 : 12, fontWeight: FontWeight.w600)),
+            Text(it.name, style: TextStyle(fontSize: big ? 14 : 12, fontWeight: FontWeight.w600)),
           ]),
         ),
       ),
@@ -839,7 +836,9 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
           boundaryMargin: EdgeInsets.zero,
           child: FittedBox(
             fit: BoxFit.contain,
-            child: SizedBox(width: kSW, height: kSH, child: Stack(children: _sceneChildren())),
+            child: portrait
+                ? SizedBox(width: kVW, height: kVH, child: Stack(children: _sceneChildrenV()))
+                : SizedBox(width: kSW, height: kSH, child: Stack(children: _sceneChildren())),
           ),
         ),
       ),
@@ -932,19 +931,19 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
                   style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ),
           if (portrait) ...[
-            SizedBox(height: 134, child: _recipePanel()),
-            AspectRatio(aspectRatio: kSW / kSH, child: sceneArea),
-            _zoneRow(mq.width),
+            SizedBox(height: 108, child: _recipePanel()),
+            Expanded(child: sceneArea),
           ] else
             Expanded(child: sceneArea),
           if (portrait)
-            Expanded(
+            SizedBox(
+              height: 96,
               child: Container(
                 width: double.infinity,
                 color: const Color(0xFFFFF3E0),
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
                 child: SingleChildScrollView(
-                  child: Wrap(spacing: 8, runSpacing: 8, children: [
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
                     if (_trayIds().isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(8),

@@ -368,3 +368,110 @@ class WaitBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(WaitBarPainter old) => true;
 }
+
+// ====================================================== Cocina vertical (vista superior)
+const double kVW = 400;
+const double kVH = 600;
+const List<Offset> kVBurner = [Offset(36, 292), Offset(94, 292), Offset(36, 358), Offset(94, 358)];
+const List<Offset> kVMesa = [Offset(200, 376), Offset(332, 376), Offset(200, 500), Offset(332, 500)];
+const Offset kVOven = Offset(66, 506);
+
+class KitchenPainterV extends CustomPainter {
+  final double t;
+  final List<bool> litBurners;
+  final bool ovenLit;
+  const KitchenPainterV(this.t, this.litBurners, this.ovenLit);
+
+  void _box(Canvas c, Rect r, Color fill, {Color? line, double rad = 8}) {
+    final rr = RRect.fromRectAndRadius(r, Radius.circular(rad));
+    c.drawRRect(rr, Paint()..color = fill);
+    if (line != null) {
+      c.drawRRect(rr, Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 2.5);
+    }
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    // piso a cuadros
+    c.drawRect(const Rect.fromLTWH(0, 0, kVW, kVH), Paint()..color = const Color(0xFFFFF3C4));
+    final tile = Paint()..color = const Color(0x18000000);
+    for (var y = 0.0; y < kVH; y += 50) {
+      for (var x = ((y / 50).floor() % 2) * 50.0; x < kVW; x += 100) {
+        c.drawRect(Rect.fromLTWH(x, y, 50, 50), tile);
+      }
+    }
+    // refrigerador
+    _box(c, const Rect.fromLTWH(4, 4, 124, 236), const Color(0xFFECEFF1), line: const Color(0xFF90A4AE), rad: 12);
+    c.drawLine(const Offset(8, 80), const Offset(124, 80), Paint()..color = const Color(0xFF90A4AE)..strokeWidth = 3);
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(106, 28, 8, 38), const Radius.circular(4)),
+        Paint()..color = const Color(0xFF78909C));
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(106, 104, 8, 60), const Radius.circular(4)),
+        Paint()..color = const Color(0xFF78909C));
+    drawText(c, '🧊', const Offset(52, 22), 30, Colors.black);
+    drawText(c, 'Refrigerador', const Offset(60, 190), 14, const Color(0xFF455A64));
+    // estufa
+    _box(c, const Rect.fromLTWH(4, 244, 124, 168), const Color(0xFFCFD8DC), line: const Color(0xFF546E7A), rad: 8);
+    for (var i = 0; i < 4; i++) {
+      final cc = kVBurner[i];
+      c.drawCircle(cc, 27, Paint()..color = const Color(0xFF37474F));
+      c.drawCircle(cc, 20, Paint()..color = const Color(0xFF263238));
+      c.drawCircle(cc, 9, Paint()..color = const Color(0xFF455A64));
+      if (litBurners[i]) {
+        for (var k = 0; k < 10; k++) {
+          final a = k / 10 * pi * 2 + t * 0.6;
+          final h = 4 + 3 * sin(t * 16 + k * 1.7);
+          final p = cc + Offset(cos(a), sin(a)) * 22;
+          c.drawCircle(p, h, Paint()..color = const Color(0xFFFF7043));
+          c.drawCircle(p, h * 0.5, Paint()..color = const Color(0xFFFFEE58));
+        }
+      }
+    }
+    for (var i = 0; i < 4; i++) {
+      final kc = Offset(22 + i * 28.0, 398);
+      c.drawCircle(kc, 8, Paint()..color = litBurners[i] ? const Color(0xFFFF7043) : const Color(0xFF455A64));
+    }
+    drawText(c, 'Estufa', const Offset(66, 238 - 0), 11, const Color(0xFF455A64));
+    // horno
+    _box(c, const Rect.fromLTWH(4, 418, 124, 176), const Color(0xFF546E7A), line: const Color(0xFF37474F), rad: 8);
+    final glass = const Rect.fromLTWH(16, 440, 100, 108);
+    c.drawRRect(RRect.fromRectAndRadius(glass, const Radius.circular(8)),
+        Paint()..color = ovenLit ? Color.lerp(const Color(0xFFFF8F00), const Color(0xFFFFCA28), (sin(t * 5) + 1) / 2)! : const Color(0xFF263238));
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(22, 566, 88, 8), const Radius.circular(4)),
+        Paint()..color = const Color(0xFFB0BEC5));
+    drawText(c, 'Horno', const Offset(66, 421), 12, Colors.white);
+    // alacena
+    _box(c, const Rect.fromLTWH(136, 4, 260, 78), const Color(0xFFA1887F), line: const Color(0xFF6D4C41));
+    c.drawLine(const Offset(266, 6), const Offset(266, 80), Paint()..color = const Color(0xFF6D4C41)..strokeWidth = 3);
+    drawText(c, '🥫🍚', const Offset(200, 10), 24, Colors.black);
+    drawText(c, '🍬🧂', const Offset(332, 10), 24, Colors.black);
+    drawText(c, 'Alacena', const Offset(266, 52), 15, Colors.white);
+    // frutero, cajón, gabinete
+    _box(c, const Rect.fromLTWH(136, 88, 84, 66), const Color(0xFFBCAAA4), line: const Color(0xFF8D6E63));
+    drawText(c, '🍎🍌🥕', const Offset(178, 94), 20, Colors.black);
+    drawText(c, 'Frutero', const Offset(178, 128), 13, const Color(0xFF4E342E));
+    _box(c, const Rect.fromLTWH(226, 88, 84, 66), const Color(0xFFD7CCC8), line: const Color(0xFF8D6E63));
+    drawText(c, '🍴🔪', const Offset(268, 94), 22, Colors.black);
+    drawText(c, 'Cajón', const Offset(268, 128), 13, const Color(0xFF4E342E));
+    _box(c, const Rect.fromLTWH(316, 88, 80, 66), const Color(0xFFD7CCC8), line: const Color(0xFF8D6E63));
+    drawText(c, '🍳🍲', const Offset(356, 94), 22, Colors.black);
+    drawText(c, 'Gabinete', const Offset(356, 128), 13, const Color(0xFF4E342E));
+    // lavaplatos
+    _box(c, const Rect.fromLTWH(136, 160, 260, 70), const Color(0xFFB0BEC5), line: const Color(0xFF78909C));
+    _box(c, const Rect.fromLTWH(150, 170, 170, 50), const Color(0xFF90CAF9), line: const Color(0xFF42A5F5), rad: 14);
+    c.drawCircle(const Offset(356, 195), 10, Paint()..color = const Color(0xFF78909C));
+    drawText(c, '🧼 Lavaplatos', const Offset(235, 183), 15, const Color(0xFF0D47A1));
+    // tabla de cortar
+    _box(c, const Rect.fromLTWH(136, 238, 260, 68), const Color(0xFFFFCC80), line: const Color(0xFFEF6C00), rad: 10);
+    drawText(c, 'Tabla de cortar', const Offset(266, 242), 13, const Color(0xFF6D4C41));
+    // mesón
+    _box(c, const Rect.fromLTWH(136, 312, 260, 284), const Color(0xFFECEFF1), line: const Color(0xFFB0BEC5), rad: 12);
+    drawText(c, 'Mesón', const Offset(266, 316), 13, const Color(0xFF607D8B));
+    for (final m in kVMesa) {
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: m, width: 112, height: 100), const Radius.circular(10)),
+          Paint()..color = const Color(0x14000000));
+    }
+  }
+
+  @override
+  bool shouldRepaint(KitchenPainterV old) => true;
+}
