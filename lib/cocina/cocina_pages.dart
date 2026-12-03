@@ -417,13 +417,67 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     );
   }
 
+  static const List<List<Object>> _zones = [
+    ['🧊 Refri', Rect.fromLTWH(0, 0, 150, 320)],
+    ['🥫 Alacena', Rect.fromLTWH(140, 0, 250, 260)],
+    ['🔪 Tabla y mesa', Rect.fromLTWH(240, 100, 370, 160)],
+    ['🔥 Estufa y horno', Rect.fromLTWH(590, 20, 240, 300)],
+    ['🧼 Lavaplatos', Rect.fromLTWH(800, 100, 160, 220)],
+    ['🍴 Cajón y gabinete', Rect.fromLTWH(140, 200, 270, 120)],
+  ];
+
+  void _zoomTo(Rect z, double vw) {
+    final vh = vw * kSH / kSW;
+    final b = vw / kSW;
+    final k = min(min(vw / (z.width * b), vh / (z.height * b)), 3.0).clamp(1.0, 3.0).toDouble();
+    final cx = z.center.dx * b;
+    final cy = z.center.dy * b;
+    final tx = (vw / 2 - cx * k).clamp(vw - vw * k, 0.0).toDouble();
+    final ty = (vh / 2 - cy * k).clamp(vh - vh * k, 0.0).toDouble();
+    _view.value = Matrix4.identity()
+      ..setEntry(0, 0, k)
+      ..setEntry(1, 1, k)
+      ..setEntry(0, 3, tx)
+      ..setEntry(1, 3, ty);
+  }
+
+  Widget _zoneRow(double vw) {
+    return Container(
+      height: 46,
+      color: const Color(0xFF5D4037),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              backgroundColor: Colors.white,
+              label: const Text('⤢ Todo'),
+              onPressed: () => _view.value = Matrix4.identity(),
+            ),
+          ),
+          for (final z in _zones)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                backgroundColor: const Color(0xFFFFE0B2),
+                label: Text(z[0] as String),
+                onPressed: () => _zoomTo(z[1] as Rect, vw),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _recipePanel() {
     final e = c.expIdx;
     if (e != _lastIdx) {
       _lastIdx = e;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scroll.hasClients) return;
-        final off = ((e - 1) * _rowH).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
+        final off = (e * _rowH).clamp(0.0, _scroll.position.maxScrollExtent).toDouble();
         _scroll.animateTo(off, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
       });
     }
@@ -720,7 +774,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     return out;
   }
 
-  Widget _chip(String id) {
+  Widget _chip(String id, {bool big = false}) {
     final it = itemOf(id)!;
     final isSel = sel == id;
     final glow = _glowChip() == id;
@@ -730,7 +784,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
         onTap: () => _selectChip(id),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: EdgeInsets.symmetric(horizontal: big ? 12 : 8, vertical: big ? 8 : 3),
           decoration: BoxDecoration(
             color: isSel ? const Color(0xFFFFE082) : Colors.white,
             borderRadius: BorderRadius.circular(14),
@@ -741,9 +795,9 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
                 width: isSel || glow ? 3 : 1.5),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(it.emoji, style: const TextStyle(fontSize: 20)),
+            Text(it.emoji, style: TextStyle(fontSize: big ? 26 : 20)),
             const SizedBox(width: 4),
-            Text(it.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(it.name, style: TextStyle(fontSize: big ? 15 : 12, fontWeight: FontWeight.w600)),
           ]),
         ),
       ),
@@ -878,10 +932,36 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
                   style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ),
           if (portrait) ...[
-            Expanded(child: _recipePanel()),
+            SizedBox(height: 134, child: _recipePanel()),
             AspectRatio(aspectRatio: kSW / kSH, child: sceneArea),
+            _zoneRow(mq.width),
           ] else
             Expanded(child: sceneArea),
+          if (portrait)
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                color: const Color(0xFFFFF3E0),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                child: SingleChildScrollView(
+                  child: Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (_trayIds().isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text('Toma cosas del refrigerador, la alacena y los cajones 👆',
+                            style: TextStyle(color: Colors.black54, fontSize: 14)),
+                      ),
+                    for (final id in _trayIds()) _chip(id, big: true),
+                    if (sel != null)
+                      ActionChip(
+                          label: const Text('Soltar'),
+                          avatar: const Icon(Icons.close, size: 16),
+                          onPressed: () => setState(() => sel = null)),
+                  ]),
+                ),
+              ),
+            )
+          else
           Container(
             color: const Color(0xFFFFF3E0),
             height: 50,
