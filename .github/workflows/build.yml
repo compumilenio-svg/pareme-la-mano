@@ -126,7 +126,7 @@ jobs:
         run: dart run tool/cocina_test.dart
       - run: flutter build apk --release --obfuscate --split-debug-info=build/symbols
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: apk-noche-de-juegos
           path: build/app/outputs/flutter-apk/app-release.apk
