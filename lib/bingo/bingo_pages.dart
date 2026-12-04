@@ -65,7 +65,7 @@ class BingoOnline {
   /// null si todo bien, o un mensaje de error.
   static Future<String?> join(String code, String name) async {
     svc.name = name;
-    code = code.trim().toUpperCase();
+    code = cleanCode(code);
     final snap = await svc.roomRef(code).get();
     if (!snap.exists || snap.data()!['game'] != 'bingo') {
       return 'No existe una sala de Bingo con ese código.';
@@ -125,7 +125,7 @@ class _BingoMenuPageState extends State<BingoMenuPage> {
 
   Future<void> _join() async {
     final name = nameCtrl.text.trim();
-    final code = codeCtrl.text.trim().toUpperCase();
+    final code = cleanCode(codeCtrl.text);
     if (name.isEmpty) return setState(() => error = 'Escribe tu nombre.');
     if (code.length != 5) {
       return setState(() => error = 'El código tiene 5 caracteres.');

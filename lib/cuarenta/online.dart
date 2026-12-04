@@ -65,7 +65,7 @@ class CuarentaOnline {
   /// null si todo bien, o un mensaje de error.
   static Future<String?> join(String code, String playerName) async {
     svc.name = playerName;
-    code = code.trim().toUpperCase();
+    code = cleanCode(code);
     final snap = await svc.roomRef(code).get();
     if (!snap.exists || snap.data()!['game'] != 'cuarenta') {
       return 'No existe una sala de Cuarenta con ese código.';

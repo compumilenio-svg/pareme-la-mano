@@ -7,7 +7,8 @@
       .then(function (r) { return r.text(); })
       .then(function (t) {
         t = (t || '').trim();
-        if (!t || t === BUILD) return;
+        // Solo se aceptan identificadores de versión válidos (hash); cualquier otra cosa se ignora.
+        if (!/^[A-Za-z0-9_-]{6,64}$/.test(t) || t === BUILD) return;
         try {
           if (sessionStorage.getItem('nj_reloaded') === t) return;
           sessionStorage.setItem('nj_reloaded', t);

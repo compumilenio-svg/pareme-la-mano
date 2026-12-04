@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'sfx.dart';
 
 const _ink = Color(0xFF101010); // esfero negro (líneas y títulos)
@@ -291,6 +292,7 @@ class SketchTable extends StatelessWidget {
                       child: Center(
                         child: TextField(
                           controller: ctrls[cats[i]],
+                          inputFormatters: [LengthLimitingTextInputFormatter(30)],
                           enabled: !locked,
                           onChanged: onChanged,
                           textAlign: TextAlign.center,

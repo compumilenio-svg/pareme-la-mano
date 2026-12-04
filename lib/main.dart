@@ -252,7 +252,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _join() async {
     final name = nameCtrl.text.trim();
-    final code = codeCtrl.text.trim().toUpperCase();
+    final code = cleanCode(codeCtrl.text);
     if (name.isEmpty) return setState(() => error = 'Escribe tu nombre.');
     if (code.length != 5) {
       return setState(() => error = 'El código tiene 5 caracteres.');

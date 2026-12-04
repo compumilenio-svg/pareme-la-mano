@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../cuarenta/card_art.dart' show CardBack;
 import '../game_service.dart';
 import '../sfx.dart';
@@ -56,7 +57,7 @@ class PairsOnline {
   /// null si todo bien, o un mensaje de error.
   static Future<String?> join(String code, String name) async {
     svc.name = name;
-    code = code.trim().toUpperCase();
+    code = cleanCode(code);
     final ref = svc.roomRef(code);
     String? err;
     await svc.db.runTransaction((tx) async {
@@ -197,7 +198,7 @@ class _PairsMenuPageState extends State<PairsMenuPage> {
 
   Future<void> _join() async {
     final name = nameCtrl.text.trim();
-    final code = codeCtrl.text.trim().toUpperCase();
+    final code = cleanCode(codeCtrl.text);
     if (name.isEmpty) return setState(() => error = 'Escribe tu nombre.');
     if (code.length != 5) {
       return setState(() => error = 'El código tiene 5 caracteres.');
@@ -267,6 +268,7 @@ class _PairsMenuPageState extends State<PairsMenuPage> {
             const SizedBox(height: 20),
             TextField(
               controller: nameCtrl,
+              inputFormatters: [LengthLimitingTextInputFormatter(20)],
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                   labelText: 'Tu nombre', border: OutlineInputBorder()),

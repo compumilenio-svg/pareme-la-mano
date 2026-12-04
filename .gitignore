@@ -1,0 +1,16 @@
+# Secretos y llaves: NUNCA subir al repositorio
+*.jks
+*.keystore
+key.properties
+**/google-services.json
+**/GoogleService-Info.plist
+.env
+.env.*
+*.pem
+# Generado por la compilación
+build/
+.dart_tool/
+android/
+web/
+_gen/
+_genweb/

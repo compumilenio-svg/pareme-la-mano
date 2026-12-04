@@ -100,6 +100,9 @@ bool _tokenOk(String t) {
   return true;
 }
 
+/// Código de sala: solo letras y números, en mayúsculas (evita rutas raras en Firestore).
+String cleanCode(String c) => c.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+
 int nowMs() => DateTime.now().millisecondsSinceEpoch;
 
 class GameService {
@@ -169,7 +172,7 @@ class GameService {
   /// Devuelve null si todo bien, o un mensaje de error.
   Future<String?> joinRoom(String code, String playerName) async {
     name = playerName;
-    code = code.trim().toUpperCase();
+    code = cleanCode(code);
     final snap = await roomRef(code).get();
     if (!snap.exists || snap.data()!['game'] != null) {
       return 'No existe una sala con ese código.';
