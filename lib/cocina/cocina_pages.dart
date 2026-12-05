@@ -2,6 +2,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart' hide Step;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../music.dart';
 import '../sfx.dart';
@@ -177,6 +178,9 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
+    // Cocina original: pantalla horizontal completa
+    SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]).catchError((Object _) {});
     c = Cook(r);
     msg = '¡Vamos a cocinar ${r.name}! Primero lávate las manos 🧼';
     _ticker = createTicker(_tick)..start();
@@ -184,6 +188,7 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
 
   @override
   void dispose() {
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values).catchError((Object _) {});
     _ticker.dispose();
     _view.dispose();
     _scroll.dispose();
@@ -825,7 +830,8 @@ class _CocinaGamePageState extends State<CocinaGamePage> with SingleTickerProvid
     final s = c.cur;
     final showBar = c.waiting && s != null;
     final mq = MediaQuery.of(context).size;
-    final portrait = mq.height > mq.width;
+    // La cocina original es horizontal; la vista vertical queda desactivada.
+    final portrait = false && mq.height > mq.width;
     final hint = help && step != null && c.washed ? 'Ahora: ${describe(step, r.qty)}' : '';
     final sceneArea = Stack(children: [
       Positioned.fill(
