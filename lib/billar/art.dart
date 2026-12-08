@@ -251,14 +251,19 @@ class TableLayout {
   final bool vertical;
   TableLayout._v(this.scale, this.ox, this.oy, this.vertical);
 
-  factory TableLayout.of(Size s, {bool vertical = false}) {
+  factory TableLayout.of(Size s,
+      {bool vertical = false, double zoom = 1, Offset pan = Offset.zero}) {
     // En vertical la mesa gira 90° (el largo va hacia arriba y abajo).
     final w = vertical ? tH : tW;
     final h = vertical ? tW : tH;
     final sc = min(s.width / (w + 2 * margin), s.height / (h + 2 * margin));
     final ox = (s.width - sc * (w + 2 * margin)) / 2 + margin * sc;
     final oy = (s.height - sc * (h + 2 * margin)) / 2 + margin * sc;
-    return TableLayout._v(sc, ox, oy, vertical);
+    if (zoom == 1 && pan == Offset.zero) return TableLayout._v(sc, ox, oy, vertical);
+    // zoom alrededor del centro del área, más el desplazamiento
+    final cx = s.width / 2, cy = s.height / 2;
+    return TableLayout._v(
+        sc * zoom, cx + (ox - cx) * zoom + pan.dx, cy + (oy - cy) * zoom + pan.dy, vertical);
   }
 
   Offset toScreen(double x, double y) => vertical
@@ -277,6 +282,8 @@ class TablePainter extends CustomPainter {
   final int cueModel;
   final double guide;
   final bool vertical;
+  final double zoom;
+  final Offset pan;
   final double aimX, aimY; // posición de la blanca (para bola en mano)
 
   TablePainter({
@@ -287,12 +294,14 @@ class TablePainter extends CustomPainter {
     required this.cueModel,
     required this.guide,
     this.vertical = true,
+    this.zoom = 1,
+    this.pan = Offset.zero,
   })  : aimX = g.cue.x,
         aimY = g.cue.y;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lay = TableLayout.of(size, vertical: vertical);
+    final lay = TableLayout.of(size, vertical: vertical, zoom: zoom, pan: pan);
     canvas.save();
     if (vertical) {
       // largo hacia arriba: la blanca abajo y la pirámide arriba

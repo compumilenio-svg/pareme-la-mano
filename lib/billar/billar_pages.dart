@@ -849,7 +849,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
   void _panStart(Offset local, Size size) {
     final gg = g;
     if (gg == null || !_myTurn) return;
-    final t = TableLayout.of(size, vertical: true).toTable(local);
+    final t = _lay(size).toTable(local);
     final dx = t.dx - gg.cue.x, dy = t.dy - gg.cue.y;
     dragCue = gg.inHand && dx * dx + dy * dy < (3.5 * bR) * (3.5 * bR);
     if (!dragCue) _aimTo(t);
@@ -859,7 +859,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
   void _panUpdate(Offset local, Size size) {
     final gg = g;
     if (gg == null || !_myTurn) return;
-    final t = TableLayout.of(size, vertical: true).toTable(local);
+    final t = _lay(size).toTable(local);
     if (dragCue) {
       var x = t.dx, y = t.dy;
       if (gg.kitchenOnly && x > tW * 0.25) x = tW * 0.25;
@@ -986,61 +986,143 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
     );
   }
 
+  // ---- zoom con dos dedos ----
+  double zoom = 1;
+  Offset pan = Offset.zero;
+  double _zoom0 = 1;
+  Offset _pan0 = Offset.zero;
+  Offset _focal0 = Offset.zero;
+  bool _multi = false;
+
+  TableLayout _lay(Size sz) =>
+      TableLayout.of(sz, vertical: true, zoom: zoom, pan: pan);
+
+  Offset _clampPan(Offset p, Size sz) {
+    final mx = (zoom - 1) * sz.width / 2 + 40;
+    final my = (zoom - 1) * sz.height / 2 + 40;
+    return Offset(p.dx.clamp(-mx, mx).toDouble(), p.dy.clamp(-my, my).toDouble());
+  }
+
+  void _resetZoom() => setState(() {
+        zoom = 1;
+        pan = Offset.zero;
+      });
+
   Widget _table(BillarGame gg) {
     final showAim = _myTurn && !gg.over;
     final cm = (gg.turn < players.length) ? players[gg.turn].model : cueModels[0];
     return LayoutBuilder(builder: (ctx, c) {
       final sz = Size(c.maxWidth, c.maxHeight);
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanStart: (d) => _panStart(d.localPosition, sz),
-        onPanUpdate: (d) => _panUpdate(d.localPosition, sz),
-        onPanEnd: (_) => setState(() => dragCue = false),
-        onTapDown: (d) {
-          if (!_myTurn) return;
-          _aimTo(TableLayout.of(sz, vertical: true).toTable(d.localPosition));
-          setState(() {});
-        },
-        child: Stack(children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: TablePainter(
-                g: gg,
-                showAim: showAim,
-                angle: angle,
-                power: power,
-                cueModel: cm.body,
-                guide: cm.guide,
-              ),
-            ),
-          ),
-          if (banner.isNotEmpty || (_myTurn && gg.inHand))
-            Positioned(
-              top: 4,
-              left: 10,
-              right: 10,
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                      color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                  child: Text(
-                    banner.isNotEmpty
-                        ? banner
-                        : (gg.kitchenOnly
-                            ? 'Arrastra la blanca (en la cocina) y apunta'
-                            : 'Bola en mano: arrastra la blanca donde quieras'),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
+      return ClipRect(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onScaleStart: (d) {
+            _multi = d.pointerCount >= 2;
+            _zoom0 = zoom;
+            _pan0 = pan;
+            _focal0 = d.localFocalPoint;
+            if (!_multi) _panStart(d.localFocalPoint, sz);
+          },
+          onScaleUpdate: (d) {
+            if (d.pointerCount >= 2) {
+              _multi = true;
+              dragCue = false;
+              setState(() {
+                zoom = (_zoom0 * d.scale).clamp(1.0, 3.0).toDouble();
+                pan = _clampPan(_pan0 + (d.localFocalPoint - _focal0), sz);
+                if (zoom <= 1.001) pan = Offset.zero;
+              });
+            } else if (!_multi) {
+              _panUpdate(d.localFocalPoint, sz);
+            }
+          },
+          onScaleEnd: (_) => setState(() {
+            dragCue = false;
+            _multi = false;
+          }),
+          onTapDown: (d) {
+            if (!_myTurn) return;
+            _aimTo(_lay(sz).toTable(d.localPosition));
+            setState(() {});
+          },
+          child: Stack(children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: TablePainter(
+                  g: gg,
+                  showAim: showAim,
+                  angle: angle,
+                  power: power,
+                  cueModel: cm.body,
+                  guide: cm.guide,
+                  zoom: zoom,
+                  pan: pan,
                 ),
               ),
             ),
-        ]),
+            if (banner.isNotEmpty || (_myTurn && gg.inHand))
+              Positioned(
+                top: 4,
+                left: 10,
+                right: 10,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                    child: Text(
+                      banner.isNotEmpty
+                          ? banner
+                          : (gg.kitchenOnly
+                              ? 'Arrastra la blanca (en la cocina) y apunta'
+                              : 'Bola en mano: arrastra la blanca donde quieras'),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                _zoomBtn(Icons.remove, () {
+                  setState(() {
+                    zoom = (zoom - 0.5).clamp(1.0, 3.0).toDouble();
+                    pan = zoom <= 1.001 ? Offset.zero : _clampPan(pan, sz);
+                  });
+                }),
+                const SizedBox(width: 6),
+                _zoomBtn(Icons.add, () {
+                  setState(() {
+                    zoom = (zoom + 0.5).clamp(1.0, 3.0).toDouble();
+                    pan = _clampPan(pan, sz);
+                  });
+                }),
+                if (zoom > 1.001) ...[
+                  const SizedBox(width: 6),
+                  _zoomBtn(Icons.zoom_out_map, _resetZoom),
+                ],
+              ]),
+            ),
+          ]),
+        ),
       );
     });
+  }
+
+  Widget _zoomBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(17)),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
   }
 
   Widget _controls(bool enabled) {
