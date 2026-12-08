@@ -1,53 +1,33 @@
-// Dibujo del billar: mesa, bolas, tacos, avatares y selector de punto de golpe.
+// Dibujo del billar: mesa, bolas, tacos y selector de punto de golpe.
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'engine.dart';
 
-/// Avatares disponibles (adulto/joven/niño, hombre/mujer).
-const List<String> avatarEmoji = ['👨‍🦳', '👩‍🦳', '👨', '👩', '👦', '👧'];
-const List<String> avatarNames = [
-  'Hombre maduro',
-  'Mujer madura',
-  'Joven hombre',
-  'Joven mujer',
-  'Niño',
-  'Niña',
-];
-const List<Color> avatarColors = [
-  Color(0xFF5C6BC0),
-  Color(0xFFAB47BC),
-  Color(0xFF26A69A),
-  Color(0xFFEC407A),
-  Color(0xFFFFA726),
-  Color(0xFF66BB6A),
-];
-
 const Color teamAColor = Color(0xFF1E88E5);
 const Color teamBColor = Color(0xFFE53935);
 
-class AvatarBadge extends StatelessWidget {
-  final int avatar;
+/// Insignia de jugador: círculo del color del equipo con A1, B1, A2, B2.
+class PlayerBadge extends StatelessWidget {
+  final int slot;
   final double size;
-  final Color? ring;
   final bool selected;
-  const AvatarBadge(
-      {super.key, required this.avatar, this.size = 40, this.ring, this.selected = false});
+  const PlayerBadge({super.key, required this.slot, this.size = 36, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
-    final a = avatar.clamp(0, avatarEmoji.length - 1);
+    final team = slot % 2;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: avatarColors[a].withOpacity(0.35),
-        border: Border.all(
-            color: ring ?? (selected ? Colors.amber : Colors.white24),
-            width: selected || ring != null ? 3 : 1.5),
+        color: team == 0 ? teamAColor : teamBColor,
+        border: Border.all(color: selected ? Colors.amber : Colors.white54, width: selected ? 3 : 1.5),
       ),
-      child: Text(avatarEmoji[a], style: TextStyle(fontSize: size * 0.58)),
+      child: Text('${team == 0 ? "A" : "B"}${slot ~/ 2 + 1}',
+          style: TextStyle(
+              color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.4)),
     );
   }
 }

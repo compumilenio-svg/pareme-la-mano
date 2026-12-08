@@ -17,21 +17,19 @@ import 'engine.dart';
 
 class BPlayer {
   String name;
-  int avatar;
   int cue;
   String uid;
-  BPlayer({this.name = '', this.avatar = 2, this.cue = 0, this.uid = ''});
+  BPlayer({this.name = '', this.cue = 0, this.uid = ''});
 
   CueModel get model => cueModels[cue.clamp(0, cueModels.length - 1)];
 
-  Map<String, dynamic> toMap() => {'uid': uid, 'name': name, 'av': avatar, 'cue': cue};
+  Map<String, dynamic> toMap() => {'uid': uid, 'name': name, 'cue': cue};
 
   static BPlayer fromMap(Map<String, dynamic> m) {
     var name = (m['name'] as String?) ?? '';
     if (name.length > 20) name = name.substring(0, 20);
     return BPlayer(
       name: name,
-      avatar: ((m['av'] as num?)?.toInt() ?? 2).clamp(0, avatarEmoji.length - 1),
       cue: ((m['cue'] as num?)?.toInt() ?? 0).clamp(0, cueModels.length - 1),
       uid: (m['uid'] as String?) ?? '',
     );
@@ -44,7 +42,6 @@ class BillarProfile {
     try {
       final sp = await SharedPreferences.getInstance();
       p.name = sp.getString('billar_name') ?? '';
-      p.avatar = (sp.getInt('billar_avatar') ?? 2).clamp(0, avatarEmoji.length - 1);
       p.cue = (sp.getInt('billar_cue') ?? 0).clamp(0, cueModels.length - 1);
     } catch (_) {}
     return p;
@@ -54,7 +51,6 @@ class BillarProfile {
     try {
       final sp = await SharedPreferences.getInstance();
       await sp.setString('billar_name', p.name);
-      await sp.setInt('billar_avatar', p.avatar);
       await sp.setInt('billar_cue', p.cue);
     } catch (_) {}
   }
@@ -163,7 +159,7 @@ class BillarOnline {
 }
 
 // ======================================================================
-// Editor de jugador: nombre, avatar y taco
+// Editor de jugador: nombre y taco
 // ======================================================================
 
 class _PlayerEditor extends StatefulWidget {
@@ -212,30 +208,6 @@ class _PlayerEditorState extends State<_PlayerEditor> {
               widget.onChanged();
             },
           ),
-          const SizedBox(height: 10),
-          const Text('Avatar'),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (var i = 0; i < avatarEmoji.length; i++)
-              GestureDetector(
-                onTap: () {
-                  setState(() => p.avatar = i);
-                  widget.onChanged();
-                },
-                child: SizedBox(
-                  width: 64,
-                  child: Column(children: [
-                    AvatarBadge(avatar: i, size: 46, selected: p.avatar == i),
-                    const SizedBox(height: 2),
-                    Text(avatarNames[i],
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: p.avatar == i ? FontWeight.bold : FontWeight.normal)),
-                  ]),
-                ),
-              ),
-          ]),
           const SizedBox(height: 10),
           const Text('Modelo de taco'),
           const SizedBox(height: 6),
@@ -494,10 +466,9 @@ class _BillarLocalSetupPageState extends State<BillarLocalSetupPage> {
   void initState() {
     super.initState();
     final f = widget.first;
-    players = [BPlayer(name: f.name, avatar: f.avatar, cue: f.cue)];
-    const defAv = [3, 0, 1, 4];
+    players = [BPlayer(name: f.name, cue: f.cue)];
     for (var i = 1; i < widget.size; i++) {
-      players.add(BPlayer(name: 'Jugador ${i + 1}', avatar: defAv[i % defAv.length], cue: i % cueModels.length));
+      players.add(BPlayer(name: 'Jugador ${i + 1}', cue: i % cueModels.length));
     }
   }
 
@@ -515,7 +486,7 @@ class _BillarLocalSetupPageState extends State<BillarLocalSetupPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('Cada jugador elige su nombre, avatar y taco. Se juegan los turnos pasándose el celular.'),
+            const Text('Cada jugador elige su nombre y su taco. Se juegan los turnos pasándose el celular.'),
             const SizedBox(height: 8),
             for (var i = 0; i < players.length; i++)
               _PlayerEditor(p: players[i], label: _label(i), onChanged: () {}),
@@ -918,10 +889,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    AvatarBadge(
-                        avatar: players[i].avatar,
-                        size: 32,
-                        ring: i % 2 == 0 ? teamAColor : teamBColor),
+                    PlayerBadge(slot: i, size: 32),
                     const SizedBox(width: 4),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 90),
@@ -960,10 +928,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
             for (var i = 0; i < size; i++)
               Column(children: [
                 if (i < players.length)
-                  AvatarBadge(
-                      avatar: players[i].avatar,
-                      size: 52,
-                      ring: i % 2 == 0 ? teamAColor : teamBColor)
+                  PlayerBadge(slot: i, size: 52)
                 else
                   const SizedBox(width: 52, height: 52, child: Icon(Icons.hourglass_empty, color: Colors.white38)),
                 Text(i < players.length ? players[i].name : 'Esperando…',

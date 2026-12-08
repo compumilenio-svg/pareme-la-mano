@@ -5,9 +5,9 @@ import 'dart:math';
 
 const double tW = 1000; // largo de la mesa (unidades)
 const double tH = 500; // ancho de la mesa
-const double bR = 12.5; // radio de bola
-const double cornerR = 30; // radio de captura de tronera de esquina
-const double sideR = 27; // radio de captura de tronera lateral
+const double bR = 17; // radio de bola
+const double cornerR = 38; // radio de captura de tronera de esquina
+const double sideR = 34; // radio de captura de tronera lateral
 
 /// Centros de las 6 troneras.
 const List<List<double>> pocketCenters = [

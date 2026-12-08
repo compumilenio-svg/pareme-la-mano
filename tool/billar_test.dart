@@ -198,7 +198,7 @@ void main() {
       final shooter = turn;
       final other = 1 - turn;
       g.place(shooter, 300, 300);
-      g.place(2, 500, 287.5);
+      g.place(2, 500, 300 - bR);
       g.place(other, 553, 430);
       return g;
     }
