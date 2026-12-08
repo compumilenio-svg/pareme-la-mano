@@ -606,7 +606,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
   void initState() {
     super.initState();
     SystemChrome.setPreferredOrientations(
-        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]).catchError((Object _) {});
+        [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]).catchError((Object _) {});
     if (online) {
       sub = svc.roomStream(code).listen(_onRoom);
     } else {
@@ -849,7 +849,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
   void _panStart(Offset local, Size size) {
     final gg = g;
     if (gg == null || !_myTurn) return;
-    final t = TableLayout.of(size).toTable(local);
+    final t = TableLayout.of(size, vertical: true).toTable(local);
     final dx = t.dx - gg.cue.x, dy = t.dy - gg.cue.y;
     dragCue = gg.inHand && dx * dx + dy * dy < (3.5 * bR) * (3.5 * bR);
     if (!dragCue) _aimTo(t);
@@ -859,7 +859,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
   void _panUpdate(Offset local, Size size) {
     final gg = g;
     if (gg == null || !_myTurn) return;
-    final t = TableLayout.of(size).toTable(local);
+    final t = TableLayout.of(size, vertical: true).toTable(local);
     if (dragCue) {
       var x = t.dx, y = t.dy;
       if (gg.kitchenOnly && x > tW * 0.25) x = tW * 0.25;
@@ -998,7 +998,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
         onPanEnd: (_) => setState(() => dragCue = false),
         onTapDown: (d) {
           if (!_myTurn) return;
-          _aimTo(TableLayout.of(sz).toTable(d.localPosition));
+          _aimTo(TableLayout.of(sz, vertical: true).toTable(d.localPosition));
           setState(() {});
         },
         child: Stack(children: [
@@ -1043,36 +1043,61 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
     });
   }
 
-  Widget _leftPanel(bool enabled) {
-    return SizedBox(
-      width: 96,
+  Widget _controls(bool enabled) {
+    final spinText = '${sy > 0.15 ? "arriba" : (sy < -0.15 ? "abajo" : "centro")}'
+        '${sx > 0.15 ? " · der." : (sx < -0.15 ? " · izq." : "")}';
+    return Container(
+      color: const Color(0xFF1B1B1B),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
       child: Opacity(
         opacity: enabled ? 1 : 0.45,
         child: IgnorePointer(
           ignoring: !enabled,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Text('Punto de golpe', style: TextStyle(color: Colors.white70, fontSize: 10)),
-            const SizedBox(height: 2),
-            SpinPicker(
-              sx: sx,
-              sy: sy,
-              size: 78,
-              onChanged: (x, y) => setState(() {
-                sx = x;
-                sy = y;
-              }),
-            ),
-            const SizedBox(height: 2),
-            Text(
-                '${sy > 0.15 ? "arriba" : (sy < -0.15 ? "abajo" : "centro")}'
-                '${sx > 0.15 ? " · der." : (sx < -0.15 ? " · izq." : "")}',
-                style: const TextStyle(color: Colors.amber, fontSize: 10)),
-            const SizedBox(height: 4),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              _fineBtn(Icons.rotate_left, -0.003),
-              _fineBtn(Icons.rotate_right, 0.003),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Punto de golpe',
+                  style: TextStyle(color: Colors.white70, fontSize: 10)),
+              const SizedBox(height: 2),
+              SpinPicker(
+                sx: sx,
+                sy: sy,
+                size: 84,
+                onChanged: (x, y) => setState(() {
+                  sx = x;
+                  sy = y;
+                }),
+              ),
+              Text(spinText, style: const TextStyle(color: Colors.amber, fontSize: 10)),
             ]),
-            const Text('ajuste fino', style: TextStyle(color: Colors.white38, fontSize: 9)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Fuerza ${(power * 100).round()}%',
+                    style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                Slider(
+                  value: power,
+                  min: 0.05,
+                  max: 1,
+                  activeColor: Colors.amber,
+                  onChanged: (v) => setState(() => power = v),
+                ),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _fineBtn(Icons.rotate_left, -0.003),
+                  const Text('ajuste fino',
+                      style: TextStyle(color: Colors.white38, fontSize: 10)),
+                  _fineBtn(Icons.rotate_right, 0.003),
+                ]),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: _shoot,
+              style: FilledButton.styleFrom(
+                  backgroundColor: Colors.amber,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 22)),
+              child: const Text('¡TIRAR!', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
           ]),
         ),
       ),
@@ -1100,43 +1125,6 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
     });
   }
 
-  Widget _rightPanel(bool enabled) {
-    return SizedBox(
-      width: 92,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: IgnorePointer(
-          ignoring: !enabled,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('Fuerza ${(power * 100).round()}%',
-                style: const TextStyle(color: Colors.white70, fontSize: 11)),
-            SizedBox(
-              height: 150,
-              child: RotatedBox(
-                quarterTurns: 3,
-                child: Slider(
-                  value: power,
-                  min: 0.05,
-                  max: 1,
-                  activeColor: Colors.amber,
-                  onChanged: (v) => setState(() => power = v),
-                ),
-              ),
-            ),
-            FilledButton(
-              onPressed: _shoot,
-              style: FilledButton.styleFrom(
-                  backgroundColor: Colors.amber,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12)),
-              child: const Text('¡TIRAR!', style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final gg = g;
@@ -1146,14 +1134,9 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
         child: Column(children: [
           _topBar(gg),
           Expanded(
-            child: gg != null
-                ? Row(children: [
-                    _leftPanel(_myTurn),
-                    Expanded(child: _table(gg)),
-                    _rightPanel(_myTurn),
-                  ])
-                : _lobby(),
+            child: gg != null ? _table(gg) : _lobby(),
           ),
+          if (gg != null) _controls(_myTurn),
         ]),
       ),
     );

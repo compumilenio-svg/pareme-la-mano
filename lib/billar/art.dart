@@ -76,7 +76,7 @@ bool isStripe(int id) => id >= 9;
 const List<Color> _caromColors = [Color(0xFFF7F4EA), Color(0xFFFFD600), Color(0xFFD32F2F)];
 
 void paintBall(Canvas canvas, Offset c, double r, int id,
-    {bool shadow = true, bool carom = false}) {
+    {bool shadow = true, bool carom = false, double textRot = 0}) {
   if (shadow) {
     canvas.drawCircle(c + Offset(r * 0.18, r * 0.22), r,
         Paint()..color = const Color(0x55000000));
@@ -123,7 +123,11 @@ void paintBall(Canvas canvas, Offset c, double r, int id,
               color: const Color(0xFF111111))),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(textRot);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
   }
   // brillo
   canvas.drawCircle(c + Offset(-r * 0.35, -r * 0.4), r * 0.22,
@@ -243,17 +247,26 @@ class _CuePreviewPainter extends CustomPainter {
 class TableLayout {
   static const double margin = 42;
   final double scale, ox, oy;
-  TableLayout._(this.scale, this.ox, this.oy);
 
-  factory TableLayout.of(Size s) {
-    final sc = min(s.width / (tW + 2 * margin), s.height / (tH + 2 * margin));
-    final ox = (s.width - sc * (tW + 2 * margin)) / 2 + margin * sc;
-    final oy = (s.height - sc * (tH + 2 * margin)) / 2 + margin * sc;
-    return TableLayout._(sc, ox, oy);
+  final bool vertical;
+  TableLayout._v(this.scale, this.ox, this.oy, this.vertical);
+
+  factory TableLayout.of(Size s, {bool vertical = false}) {
+    // En vertical la mesa gira 90° (el largo va hacia arriba y abajo).
+    final w = vertical ? tH : tW;
+    final h = vertical ? tW : tH;
+    final sc = min(s.width / (w + 2 * margin), s.height / (h + 2 * margin));
+    final ox = (s.width - sc * (w + 2 * margin)) / 2 + margin * sc;
+    final oy = (s.height - sc * (h + 2 * margin)) / 2 + margin * sc;
+    return TableLayout._v(sc, ox, oy, vertical);
   }
 
-  Offset toScreen(double x, double y) => Offset(ox + x * scale, oy + y * scale);
-  Offset toTable(Offset p) => Offset((p.dx - ox) / scale, (p.dy - oy) / scale);
+  Offset toScreen(double x, double y) => vertical
+      ? Offset(ox + y * scale, oy + (tW - x) * scale)
+      : Offset(ox + x * scale, oy + y * scale);
+  Offset toTable(Offset p) => vertical
+      ? Offset(tW - (p.dy - oy) / scale, (p.dx - ox) / scale)
+      : Offset((p.dx - ox) / scale, (p.dy - oy) / scale);
 }
 
 class TablePainter extends CustomPainter {
@@ -263,6 +276,7 @@ class TablePainter extends CustomPainter {
   final double power;
   final int cueModel;
   final double guide;
+  final bool vertical;
   final double aimX, aimY; // posición de la blanca (para bola en mano)
 
   TablePainter({
@@ -272,15 +286,23 @@ class TablePainter extends CustomPainter {
     required this.power,
     required this.cueModel,
     required this.guide,
+    this.vertical = true,
   })  : aimX = g.cue.x,
         aimY = g.cue.y;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lay = TableLayout.of(size);
+    final lay = TableLayout.of(size, vertical: vertical);
     canvas.save();
-    canvas.translate(lay.ox, lay.oy);
+    if (vertical) {
+      // largo hacia arriba: la blanca abajo y la pirámide arriba
+      canvas.translate(lay.ox, lay.oy + tW * lay.scale);
+      canvas.rotate(-pi / 2);
+    } else {
+      canvas.translate(lay.ox, lay.oy);
+    }
     canvas.scale(lay.scale);
+    final textRot = vertical ? pi / 2 : 0.0;
     const m = TableLayout.margin;
 
     // madera
@@ -402,7 +424,7 @@ class TablePainter extends CustomPainter {
     // bolas
     for (final b in g.balls) {
       if (b.out) continue;
-      paintBall(canvas, Offset(b.x, b.y), bR, b.id, carom: carom);
+      paintBall(canvas, Offset(b.x, b.y), bR, b.id, carom: carom, textRot: textRot);
     }
     if (g.inHand && showAim) {
       canvas.drawCircle(
