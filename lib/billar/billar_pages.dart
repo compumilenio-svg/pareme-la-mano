@@ -65,7 +65,7 @@ class BillarProfile {
 // ======================================================================
 
 class BillarOnline {
-  static Future<String> create(BPlayer me, int mode, int size) async {
+  static Future<String> create(BPlayer me, int mode, int size, int rails) async {
     svc.name = me.name;
     me.uid = svc.uid;
     String code;
@@ -78,6 +78,7 @@ class BillarOnline {
       'status': 'lobby',
       'mode': mode,
       'size': size,
+      'rails': rails,
       'players': [me.toMap()],
       'shotN': 0,
       'state': null,
@@ -127,7 +128,8 @@ class BillarOnline {
       if (d == null || d['hostId'] != svc.uid || d['status'] != 'lobby') return;
       final size = (d['size'] as num).toInt();
       if ((d['players'] as List).length != size) return;
-      final g = BillarGame.create((d['mode'] as num).toInt(), size, Random().nextInt(1 << 30));
+      final g = BillarGame.create((d['mode'] as num).toInt(), size, Random().nextInt(1 << 30),
+          rails: (d['rails'] as num?)?.toInt() ?? 3);
       tx.update(ref, {
         'status': 'playing',
         'state': g.toMap(),
@@ -280,6 +282,7 @@ class _BillarMenuPageState extends State<BillarMenuPage> {
   bool loaded = false;
   int mode = modeB8;
   int size = 2;
+  int rails = 3;
   final codeCtrl = TextEditingController();
   String? error;
   bool loading = false;
@@ -321,7 +324,7 @@ class _BillarMenuPageState extends State<BillarMenuPage> {
     });
     try {
       await BillarProfile.save(me);
-      final code = await BillarOnline.create(me, mode, size);
+      final code = await BillarOnline.create(me, mode, size, rails);
       _open(BillarMatchPage.online(code));
     } catch (e) {
       setState(() => error = 'No se pudo crear la sala: $e');
@@ -379,6 +382,23 @@ class _BillarMenuPageState extends State<BillarMenuPage> {
                   ]),
                   const SizedBox(height: 6),
                   Text(modeInfo[mode], style: const TextStyle(color: Colors.black54)),
+                  if (mode == modeCar) ...[
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 0, label: Text('Libre (a 10)')),
+                        ButtonSegment(value: 3, label: Text('Tres bandas (a 5)')),
+                      ],
+                      selected: {rails},
+                      onSelectionChanged: (s) => setState(() => rails = s.first),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                        rails == 0
+                            ? 'Libre: basta tocar las otras dos bolas con la tuya.'
+                            : 'Tres bandas: tu bola debe tocar 3 bandas antes de tocar la segunda bola.',
+                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  ],
                   const SizedBox(height: 16),
                   Text('Jugadores y equipos', style: t.titleLarge),
                   const SizedBox(height: 8),
@@ -402,7 +422,7 @@ class _BillarMenuPageState extends State<BillarMenuPage> {
                       if (_needName()) return;
                       await BillarProfile.save(me);
                       if (!mounted) return;
-                      _open(BillarLocalSetupPage(mode: mode, size: size, first: me));
+                      _open(BillarLocalSetupPage(mode: mode, size: size, first: me, rails: rails));
                     },
                     icon: const Icon(Icons.phone_android),
                     label: const Text('Jugar en este celular'),
@@ -455,8 +475,13 @@ class BillarLocalSetupPage extends StatefulWidget {
   final int mode;
   final int size;
   final BPlayer first;
+  final int rails;
   const BillarLocalSetupPage(
-      {super.key, required this.mode, required this.size, required this.first});
+      {super.key,
+      required this.mode,
+      required this.size,
+      required this.first,
+      required this.rails});
 
   @override
   State<BillarLocalSetupPage> createState() => _BillarLocalSetupPageState();
@@ -501,7 +526,7 @@ class _BillarLocalSetupPageState extends State<BillarLocalSetupPage> {
                   if (players[i].name.trim().isEmpty) players[i].name = 'Jugador ${i + 1}';
                 }
                 Navigator.of(context).pushReplacement(MaterialPageRoute(
-                    builder: (_) => BillarMatchPage.local(widget.mode, players)));
+                    builder: (_) => BillarMatchPage.local(widget.mode, players, widget.rails)));
               },
               icon: const Icon(Icons.sports_bar),
               label: const Text('¡A jugar!'),
@@ -522,12 +547,14 @@ class BillarMatchPage extends StatefulWidget {
   final int gameMode;
   final List<BPlayer> players;
   final String? code;
-  const BillarMatchPage._(this.online, this.gameMode, this.players, this.code, {super.key});
+  final int rails;
+  const BillarMatchPage._(this.online, this.gameMode, this.players, this.code, this.rails,
+      {super.key});
 
-  factory BillarMatchPage.local(int mode, List<BPlayer> players) =>
-      BillarMatchPage._(false, mode, players, null);
+  factory BillarMatchPage.local(int mode, List<BPlayer> players, int rails) =>
+      BillarMatchPage._(false, mode, players, null, rails);
   factory BillarMatchPage.online(String code) =>
-      BillarMatchPage._(true, 0, const [], code);
+      BillarMatchPage._(true, 0, const [], code, 3);
 
   @override
   State<BillarMatchPage> createState() => _BillarMatchPageState();
@@ -586,7 +613,7 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
       players = widget.players;
       gameMode = widget.gameMode;
       size = players.length;
-      g = BillarGame.create(gameMode, size, Random().nextInt(1 << 30));
+      g = BillarGame.create(gameMode, size, Random().nextInt(1 << 30), rails: widget.rails);
     }
   }
 
@@ -766,7 +793,8 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
                 Navigator.of(ctx).pop();
                 setState(() {
                   endShown = false;
-                  g = BillarGame.create(gameMode, size, Random().nextInt(1 << 30));
+                  g = BillarGame.create(gameMode, size, Random().nextInt(1 << 30),
+                      rails: gg.carRails);
                   banner = '';
                 });
               },
@@ -856,8 +884,9 @@ class _BillarMatchPageState extends State<BillarMatchPage> with SingleTickerProv
     switch (gg.mode) {
       case modeB8:
         return 'A: ${_groupName(gg.groups[0])} · B: ${_groupName(gg.groups[1])}';
-      case modeB9:
-        return 'Bola más baja: ${gg.lowestOnTable}';
+      case modeCar:
+        return 'A (blanca) ${gg.scores[0]} · B (amarilla) ${gg.scores[1]} · meta ${gg.carTarget}'
+            '${gg.carRails > 0 ? " · ${gg.carRails} bandas" : ""}';
       default:
         return 'A ${gg.scores[0]} · B ${gg.scores[1]} · baja: ${gg.lowestOnTable}';
     }

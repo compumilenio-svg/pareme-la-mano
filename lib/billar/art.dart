@@ -73,10 +73,31 @@ Color ballColor(int id) {
 
 bool isStripe(int id) => id >= 9;
 
-void paintBall(Canvas canvas, Offset c, double r, int id, {bool shadow = true}) {
+const List<Color> _caromColors = [Color(0xFFF7F4EA), Color(0xFFFFD600), Color(0xFFD32F2F)];
+
+void paintBall(Canvas canvas, Offset c, double r, int id,
+    {bool shadow = true, bool carom = false}) {
   if (shadow) {
     canvas.drawCircle(c + Offset(r * 0.18, r * 0.22), r,
         Paint()..color = const Color(0x55000000));
+  }
+  if (carom) {
+    canvas.drawCircle(c, r, Paint()..color = _caromColors[id.clamp(0, 2)]);
+    if (id == 0) {
+      // la blanca lleva dos puntitos para distinguirla de la amarilla
+      canvas.drawCircle(c + Offset(0, -r * 0.45), r * 0.12, Paint()..color = const Color(0xFFB71C1C));
+      canvas.drawCircle(c + Offset(0, r * 0.45), r * 0.12, Paint()..color = const Color(0xFFB71C1C));
+    }
+    canvas.drawCircle(c + Offset(-r * 0.35, -r * 0.4), r * 0.22,
+        Paint()..color = const Color(0x66FFFFFF));
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.06
+          ..color = const Color(0x33000000));
+    return;
   }
   final col = ballColor(id);
   if (id == 0) {
@@ -309,13 +330,21 @@ class TablePainter extends CustomPainter {
           ..strokeWidth = 8
           ..color = const Color(0xFF0B4A22));
     // línea de cabecera y punto de pirámide
+    final carom = g.mode == modeCar;
     final line = Paint()
       ..color = const Color(0x33FFFFFF)
       ..strokeWidth = 1.5;
-    canvas.drawLine(const Offset(tW * 0.25, 0), const Offset(tW * 0.25, tH), line);
-    canvas.drawCircle(const Offset(tW * 0.70, tH / 2), 3, Paint()..color = const Color(0x55FFFFFF));
-    // troneras
-    for (var i = 0; i < pocketCenters.length; i++) {
+    if (!carom) {
+      canvas.drawLine(const Offset(tW * 0.25, 0), const Offset(tW * 0.25, tH), line);
+      canvas.drawCircle(const Offset(tW * 0.70, tH / 2), 3, Paint()..color = const Color(0x55FFFFFF));
+    } else {
+      final spot = Paint()..color = const Color(0x44FFFFFF);
+      canvas.drawCircle(const Offset(tW * 0.25, tH / 2), 3, spot);
+      canvas.drawCircle(const Offset(tW * 0.50, tH / 2), 3, spot);
+      canvas.drawCircle(const Offset(tW * 0.75, tH / 2), 3, spot);
+    }
+    // troneras (la carambola no tiene)
+    for (var i = 0; i < (carom ? 0 : pocketCenters.length); i++) {
       final r = pocketRadius(i) * 0.95;
       canvas.drawCircle(Offset(pocketCenters[i][0], pocketCenters[i][1]), r + 3,
           Paint()..color = const Color(0xFF2A160A));
@@ -373,7 +402,7 @@ class TablePainter extends CustomPainter {
     // bolas
     for (final b in g.balls) {
       if (b.out) continue;
-      paintBall(canvas, Offset(b.x, b.y), bR, b.id);
+      paintBall(canvas, Offset(b.x, b.y), bR, b.id, carom: carom);
     }
     if (g.inHand && showAim) {
       canvas.drawCircle(

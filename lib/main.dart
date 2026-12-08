@@ -208,7 +208,7 @@ class MenuPage extends StatelessWidget {
                 leading: const Text('🎱', style: TextStyle(fontSize: 32)),
                 title: const Text('Billar'),
                 subtitle: const Text(
-                    'Bola 8, Bola 9 y Rotación · efecto, tacos y avatares · hasta 4 en equipos, en línea o en el mismo celular'),
+                    'Bola 8, Rotación y Carambola · efecto, tacos y avatares · hasta 4 en equipos, en línea o en el mismo celular'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const BillarMenuPage()),
                 ),

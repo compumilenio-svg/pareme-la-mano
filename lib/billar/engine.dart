@@ -1,5 +1,5 @@
 // Motor del billar: física determinista (con efecto), troneras y reglas de
-// Bola 8, Bola 9 y Rotación para 2 o 4 jugadores en equipos.
+// Bola 8, Rotación y Carambola para 2 o 4 jugadores en equipos.
 // Sin dependencias de Flutter para poder probarlo con `dart run`.
 import 'dart:math';
 
@@ -22,14 +22,14 @@ const List<List<double>> pocketCenters = [
 double pocketRadius(int i) => (i == 1 || i == 4) ? sideR : cornerR;
 
 const int modeB8 = 0;
-const int modeB9 = 1;
-const int modeRot = 2;
+const int modeRot = 1;
+const int modeCar = 2;
 
-const List<String> modeNames = ['Bola 8', 'Bola 9', 'Rotación'];
+const List<String> modeNames = ['Bola 8', 'Rotación', 'Carambola'];
 const List<String> modeInfo = [
   'Lisas (1-7) contra rayadas (9-15). Mete todas las tuyas y al final la 8.',
-  'Siempre toca primero la bola más baja. Meter la 9 (legalmente) gana.',
   'Siempre toca primero la más baja. Cada bola vale su número; gana quien llegue a 61.',
+  'Sin troneras, con 3 bolas: la blanca, la amarilla y la roja. Cada equipo tira con su bola y suma un punto si toca las otras dos en el mismo tiro.',
 ];
 
 // ---- Constantes de física ----
@@ -109,6 +109,9 @@ class ShotEvents {
   int hits = 0; // choques entre bolas (para sonido)
   int rails = 0; // golpes a banda (para sonido)
   int pockets = 0; // bolas metidas (para sonido)
+  final Set<int> touched = {}; // bolas distintas tocadas por la bola del tirador
+  int cueRails = 0; // bandas tocadas por la bola del tirador
+  int railsAtSecond = -1; // bandas tocadas hasta tocar la segunda bola
 }
 
 class BillarGame {
@@ -127,14 +130,17 @@ class BillarGame {
   int _lowBefore = 1;
   bool _active = false;
   bool _wasBreak = false;
+  int carRails = 3; // Carambola: bandas necesarias antes de la 2.ª bola (0 = libre)
 
   BillarGame._(this.mode, this.n, this.balls);
 
-  static int ballCount(int mode) => mode == modeB9 ? 10 : 16;
+  static int ballCount(int mode) => mode == modeCar ? 3 : 16;
   int get teams => 2;
   int teamOf(int slot) => slot % 2;
   int get team => teamOf(turn);
-  Ball get cue => balls[0];
+  int get cueId => mode == modeCar ? team : 0; // bola del tirador
+  int get carTarget => carRails == 0 ? 10 : 5;
+  Ball get cue => balls[cueId];
   bool get shotActive => _active;
   bool get kitchenOnly => shotCount == 0 && inHand;
 
@@ -147,38 +153,26 @@ class BillarGame {
       ..out = false
       ..x = tW * 0.25
       ..y = tH / 2;
+    if (mode == modeCar) g.inHand = false;
     return g;
   }
 
   /// Partida nueva con las bolas en triángulo/rombo.
-  static BillarGame create(int mode, int n, int seed) {
+  static BillarGame create(int mode, int n, int seed, {int rails = 3}) {
     final g = empty(mode, n);
+    if (mode == modeCar) {
+      g.carRails = rails;
+      g.place(0, tW * 0.25, tH * 0.38);
+      g.place(1, tW * 0.25, tH * 0.62);
+      g.place(2, tW * 0.75, tH / 2);
+      return g;
+    }
     final rnd = Random(seed);
     const ax = tW * 0.70;
     const dx = bR * 1.7320508 + 0.15;
     const dy = bR * 2 + 0.15;
     final pos = <List<double>>[]; // posiciones (fila, índice)
-    if (mode == modeB9) {
-      const rows = [1, 2, 3, 2, 1];
-      for (var r = 0; r < rows.length; r++) {
-        for (var k = 0; k < rows[r]; k++) {
-          pos.add([ax + r * dx, tH / 2 + (k - (rows[r] - 1) / 2) * dy]);
-        }
-      }
-      // índices: 0 ápice, 1-2, 3-5 (4 = centro), 6-7, 8
-      final ids = [2, 3, 4, 5, 6, 7, 8]..shuffle(rnd);
-      final order = List<int>.filled(9, 0);
-      order[0] = 1;
-      order[4] = 9;
-      var q = 0;
-      for (var i = 0; i < 9; i++) {
-        if (i == 0 || i == 4) continue;
-        order[i] = ids[q++];
-      }
-      for (var i = 0; i < 9; i++) {
-        g.place(order[i], pos[i][0], pos[i][1]);
-      }
-    } else {
+    {
       for (var r = 0; r < 5; r++) {
         for (var k = 0; k <= r; k++) {
           pos.add([ax + r * dx, tH / 2 + (k - r / 2) * dy]);
@@ -257,7 +251,7 @@ class BillarGame {
   /// ¿Se puede colocar la blanca aquí (bola en mano)?
   bool validCuePos(double x, double y) {
     if (kitchenOnly && x > tW * 0.25) return false;
-    return isFree(x, y, ignore: 0);
+    return isFree(x, y, ignore: cueId);
   }
 
   /// Punto libre más cercano a (x, y) buscando en espiral.
@@ -273,7 +267,7 @@ class BillarGame {
     return [x, y];
   }
 
-  /// Vuelve a poner una bola en la mesa (la 8 o la 9) cerca del punto de pirámide.
+  /// Vuelve a poner la 8 en la mesa cerca del punto de pirámide.
   void _respot(int id) {
     final p = _nearestFree(tW * 0.70, tH / 2, ignore: id);
     place(id, p[0], p[1]);
@@ -321,6 +315,7 @@ class BillarGame {
   }
 
   void _sub(double h) {
+    final cid = cueId;
     // 1) mover y aplicar rozamiento
     for (final b in balls) {
       if (b.out) continue;
@@ -338,13 +333,13 @@ class BillarGame {
           b.vy *= f;
         }
       }
-      if (b.id == 0) {
+      if (b.id == cid) {
         b.st *= (1 - 1.3 * h);
         b.ss *= (1 - 0.9 * h);
       }
     }
-    // 2) troneras
-    for (final b in balls) {
+    // 2) troneras (la carambola no tiene)
+    for (final b in (mode == modeCar ? const <Ball>[] : balls)) {
       if (b.out) continue;
       for (var i = 0; i < pocketCenters.length; i++) {
         final dx = b.x - pocketCenters[i][0], dy = b.y - pocketCenters[i][1];
@@ -354,7 +349,7 @@ class BillarGame {
           b.vx = 0;
           b.vy = 0;
           ev.pockets++;
-          if (b.id == 0) {
+          if (b.id == cid) {
             ev.cueOut = true;
           } else {
             ev.pocketed.add(b.id);
@@ -400,8 +395,9 @@ class BillarGame {
       }
       if (hit) {
         ev.rails++;
+        if (b.id == cid) ev.cueRails++;
         if (ev.first >= 0) ev.rail = true;
-        if (b.id == 0 && b.ss.abs() > 1) {
+        if (b.id == cid && b.ss.abs() > 1) {
           // efecto lateral: empuja a lo largo de la banda
           final kick = b.ss * 0.22;
           b.vx += -ny * kick;
@@ -435,8 +431,8 @@ class BillarGame {
         final rel = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
         if (rel > 0) {
           Ball? cb;
-          if (a.id == 0) cb = a;
-          if (c.id == 0) cb = c;
+          if (a.id == cid) cb = a;
+          if (c.id == cid) cb = c;
           double ux = 0, uy = 0;
           if (cb != null) {
             final s = cb.speed;
@@ -444,7 +440,11 @@ class BillarGame {
               ux = cb.vx / s;
               uy = cb.vy / s;
             }
-            if (ev.first < 0) ev.first = (cb == a) ? c.id : a.id;
+            final other = (cb == a) ? c.id : a.id;
+            if (ev.first < 0) ev.first = other;
+            if (ev.touched.add(other) && ev.touched.length == 2) {
+              ev.railsAtSecond = ev.cueRails;
+            }
           }
           final imp = (1 + _eBall) * 0.5 * rel;
           a.vx -= imp * nx;
@@ -458,8 +458,8 @@ class BillarGame {
             cb.st *= 0.25;
           }
           ev.hits++;
-        } else if (cbTouch(a, c) && ev.first < 0) {
-          ev.first = a.id == 0 ? c.id : a.id;
+        } else if ((a.id == cid || c.id == cid) && ev.first < 0) {
+          ev.first = a.id == cid ? c.id : a.id;
         }
         // separar
         final ov = (minD - d) / 2 + 0.001;
@@ -470,8 +470,6 @@ class BillarGame {
       }
     }
   }
-
-  static bool cbTouch(Ball a, Ball c) => a.id == 0 || c.id == 0;
 
   /// Simula el tiro completo y aplica las reglas (para pruebas y el servidor).
   void simulate(ShotParams p) {
@@ -539,8 +537,10 @@ class BillarGame {
         why = 'ninguna bola tocó banda';
       }
       _resolve8(tm, pocketed, foul, why, notes);
+    } else if (mode == modeCar) {
+      _resolveCar(tm, notes);
     } else {
-      // Bola 9 y Rotación
+      // Rotación
       if (first < 0) {
         foul = true;
         why = 'no tocó ninguna bola';
@@ -556,16 +556,12 @@ class BillarGame {
         foul = true;
         why = 'ninguna bola tocó banda';
       }
-      if (mode == modeB9) {
-        _resolve9(tm, pocketed, foul, why, notes);
-      } else {
-        _resolveRot(tm, pocketed, foul, why, notes);
-      }
+      _resolveRot(tm, pocketed, foul, why, notes);
     }
     shotCount++;
     if (cue.out) {
       cue.out = false;
-      final p = _nearestFree(tW * 0.25, tH / 2, ignore: 0);
+      final p = _nearestFree(tW * 0.25, tH / 2, ignore: cueId);
       cue
         ..x = p[0]
         ..y = p[1];
@@ -645,26 +641,25 @@ class BillarGame {
     }
   }
 
-  void _resolve9(int tm, List<int> pocketed, bool foul, String why, List<String> notes) {
-    if (foul) notes.add('Falta: $why.');
-    final nineIn = pocketed.contains(9);
-    if (nineIn) {
-      if (foul) {
-        _respot(9);
-        notes.add('La 9 volvió a la mesa.');
-      } else {
-        _finish(tm, '¡Metió la 9! Gana el equipo ${tm == 0 ? "A" : "B"}.', notes);
-        inHand = false;
+  void _resolveCar(int tm, List<String> notes) {
+    final both = ev.touched.length >= 2;
+    final railsOk = carRails == 0 || ev.railsAtSecond >= carRails;
+    inHand = false;
+    if (both && railsOk) {
+      scores[tm]++;
+      notes.add('¡Carambola! +1 punto.');
+      if (scores[tm] >= carTarget) {
+        _finish(tm, 'Llegó a $carTarget puntos: gana el equipo ${tm == 0 ? "A" : "B"}.', notes);
         return;
       }
-    }
-    final others = pocketed.where((id) => id != 9).toList();
-    if (!foul && (others.isNotEmpty || nineIn)) {
-      inHand = false;
-      notes.add('¡Bien! Sigue tirando.');
+      notes.add('Sigue tirando.');
     } else {
-      _endTurn(foul);
-      if (foul) notes.add('Bola en mano para el rival.');
+      if (both) {
+        notes.add('Tocó las dos bolas, pero antes de la segunda faltaron bandas (se necesitan $carRails).');
+      } else {
+        notes.add('Sin carambola.');
+      }
+      turn = (turn + 1) % n;
     }
   }
 
@@ -722,6 +717,7 @@ class BillarGame {
       'o': over ? 1 : 0,
       'w': winner,
       'msg': msg,
+      'c': carRails,
       'b': b,
     };
   }
@@ -741,6 +737,7 @@ class BillarGame {
     g.over = (m['o'] as num) == 1;
     g.winner = (m['w'] as num).toInt();
     g.msg = (m['msg'] as String?) ?? '';
+    g.carRails = (m['c'] as num?)?.toInt() ?? 3;
     final b = List<num>.from(m['b'] as List);
     for (var i = 0; i < g.balls.length && i * 3 + 2 < b.length; i++) {
       final ball = g.balls[i];
@@ -764,7 +761,7 @@ class BillarGame {
     var hitId = -1;
     // bolas
     for (final b in balls) {
-      if (b.out || b.id == 0) continue;
+      if (b.out || b.id == cueId) continue;
       final px = b.x - cx, py = b.y - cy;
       final proj = px * dx + py * dy;
       if (proj <= 0) continue;
