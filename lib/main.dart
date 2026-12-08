@@ -161,7 +161,7 @@ class MenuPage extends StatelessWidget {
             ),
             Card(
               child: ListTile(
-                leading: const Text('🎱', style: TextStyle(fontSize: 32)),
+                leading: const Text('🔢', style: TextStyle(fontSize: 32)),
                 title: const Text('Bingo'),
                 subtitle: const Text(
                     'Bot cantor con voz · cartillas, premio y bolas en vivo · en línea'),
