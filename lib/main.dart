@@ -12,6 +12,7 @@ import 'cuarenta/cuarenta_page.dart';
 import 'galleta/galleta_pages.dart';
 import 'parchis/parchis_pages.dart';
 import 'pares/pares_pages.dart';
+import 'billar/billar_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
 import 'room_page.dart';
@@ -199,6 +200,17 @@ class MenuPage extends StatelessWidget {
                     'Pelea por oleadas con palo, saltos y esquives · jefes, armas y mejoras'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const StickMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('🎱', style: TextStyle(fontSize: 32)),
+                title: const Text('Billar'),
+                subtitle: const Text(
+                    'Bola 8, Bola 9 y Rotación · efecto, tacos y avatares · hasta 4 en equipos, en línea o en el mismo celular'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const BillarMenuPage()),
                 ),
               ),
             ),

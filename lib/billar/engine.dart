@@ -89,13 +89,13 @@ class ShotParams {
     final cx = d('cx', -1), cy = d('cy', -1);
     return ShotParams(
       angle: d('a', 0),
-      power: d('p', 0.5).clamp(0.0, 1.0),
-      sx: d('sx', 0).clamp(-1.0, 1.0),
-      sy: d('sy', 0).clamp(-1.0, 1.0),
+      power: d('p', 0.5).clamp(0.0, 1.0).toDouble(),
+      sx: d('sx', 0).clamp(-1.0, 1.0).toDouble(),
+      sy: d('sy', 0).clamp(-1.0, 1.0).toDouble(),
       cx: cx < 0 ? null : cx,
       cy: cy < 0 ? null : cy,
-      powMul: d('pm', 1).clamp(0.5, 1.5),
-      ctrlMul: d('cm', 1).clamp(0.5, 1.5),
+      powMul: d('pm', 1).clamp(0.5, 1.5).toDouble(),
+      ctrlMul: d('cm', 1).clamp(0.5, 1.5).toDouble(),
     );
   }
 }
