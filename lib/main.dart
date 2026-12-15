@@ -13,6 +13,8 @@ import 'galleta/galleta_pages.dart';
 import 'parchis/parchis_pages.dart';
 import 'pares/pares_pages.dart';
 import 'billar/billar_pages.dart';
+import 'detective/detective_pages.dart';
+import 'finanzas/finanzas_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
 import 'room_page.dart';
@@ -211,6 +213,28 @@ class MenuPage extends StatelessWidget {
                     'Bola 8, Rotación y Carambola · efecto y modelos de taco · hasta 4 en equipos, en línea o en el mismo celular'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const BillarMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('🐑', style: TextStyle(fontSize: 32)),
+                title: const Text('Lana, la oveja detective'),
+                subtitle: const Text(
+                    'Resuelve misterios: mansiones, casas tenebrosas, museos y trenes · pistas, sospechosos y deducción'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const DetectiveMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('💰', style: TextStyle(fontSize: 32)),
+                title: const Text('Imperio de Negocios'),
+                subtitle: const Text(
+                    'Aprende finanzas jugando: negocios, bolsa, ahorro, seguros, impuestos y crisis · compite o juega en equipo'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const FinanzasMenuPage()),
                 ),
               ),
             ),
@@ -438,7 +462,7 @@ class _TitleBannerState extends State<_TitleBanner>
             children: [
               Transform.scale(
                 scale: bounce,
-                child: const Text('🎲  🃏  ♟️  🍪  🎱',
+                child: const Text('🎲  🃏  ♟️  🍪  🎱  🐑  💰',
                     style: TextStyle(fontSize: 26)),
               ),
               const SizedBox(height: 6),
