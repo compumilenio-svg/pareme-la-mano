@@ -154,9 +154,10 @@ const List<String> glossaryTerms = [
 
 class Biz {
   final String type;
+  String name;
   int staff = 0;
   int closed = 0; // meses cerrado por incendio
-  Biz(this.type);
+  Biz(this.type, this.name);
   BizType get t => bizType(type);
 }
 
@@ -405,16 +406,19 @@ class Finanzas {
     return const Res(true, '💼 Conseguiste empleo: recibirás un sueldo cada mes.');
   }
 
-  Res buyBiz(String typeId) {
+  Res buyBiz(String typeId, {String name = ''}) {
     final u = _use();
     if (!u.ok) return u;
     final t = bizType(typeId);
+    var nm = name.trim();
+    if (nm.length > 22) nm = nm.substring(0, 22);
+    if (nm.isEmpty) nm = t.name;
     if (me.biz.length >= 4) return const Res(false, 'Ya tienes 4 negocios: es el máximo.');
     if (me.cash < t.cost) return Res(false, 'Necesitas ${t.cost} de efectivo (tienes ${me.cash}).');
     me.cash -= t.cost;
-    me.biz.add(Biz(typeId));
+    me.biz.add(Biz(typeId, nm));
     _spend();
-    return Res(true, '${t.emoji} Abriste: ${t.name}.');
+    return Res(true, '${t.emoji} ¡Abriste tu negocio "$nm"!');
   }
 
   Res hire(int i) {
@@ -447,7 +451,7 @@ class Finanzas {
     me.cash += v;
     me.biz.removeAt(i);
     _spend();
-    return Res(true, 'Vendiste ${b.t.name} por $v.');
+    return Res(true, 'Vendiste "${b.name}" por $v.');
   }
 
   // Banco (no gasta acción)
@@ -771,11 +775,11 @@ class Finanzas {
           final b = p.biz[rng.nextInt(p.biz.length)];
           if (p.ins.contains('negocio')) {
             p.cash -= 300;
-            say('🔥 Un incendio dañó ${b.t.name}. Tu seguro pagó casi todo: solo pagaste 300.');
+            say('🔥 Un incendio dañó "${b.name}". Tu seguro pagó casi todo: solo pagaste 300.');
           } else {
             p.cash -= 2500;
             b.closed = 1;
-            say('🔥 Un incendio dañó ${b.t.name}: perdiste 2.500 y cierra un mes. ¡No tenías seguro!');
+            say('🔥 Un incendio dañó "${b.name}": perdiste 2.500 y cierra un mes. ¡No tenías seguro!');
           }
         }
         break;
@@ -1064,7 +1068,7 @@ class Finanzas {
     while (p.cash < 0 && p.biz.isNotEmpty) {
       final b = p.biz.removeLast();
       p.cash += (b.t.cost * 0.6).round();
-      p.report.add('📉 Vendiste ${b.t.name} con apuro (a precio de remate).');
+      p.report.add('📉 Vendiste "${b.name}" con apuro (a precio de remate).');
     }
     if (p.cash >= 0 && netWorth(p) >= -2500) return;
     // Quiebra: se pierde todo y se perdonan las deudas

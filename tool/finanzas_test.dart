@@ -115,6 +115,7 @@ void main() {
     check(g.actions == actionsPerMonth - 1, 'trabajo extra gasta 1 acción');
     // sin dinero para un negocio
     check(!g.buyBiz('restaurante').ok, 'no se puede comprar sin dinero');
+    check(bizTypes.isNotEmpty, 'catálogo');
     // ahorro
     check(g.deposit(500).ok && g.me.savings == 500, 'depósito');
     check(!g.deposit(999999).ok, 'depósito mayor al efectivo');
@@ -144,10 +145,12 @@ void main() {
   {
     final g = newGame(n: 1, allBots: false, seed: 5);
     g.me.cash = 20000;
-    check(g.buyBiz('tienda').ok, 'abrir tienda');
+    check(g.buyBiz('tienda', name: '  Tienda Doña Rosa  ').ok, 'abrir tienda');
+    check(g.me.biz[0].name == 'Tienda Doña Rosa', 'el negocio lleva el nombre elegido');
     check(g.hire(0).ok, 'contratar');
     check(g.me.biz[0].staff == 1, 'empleado contratado');
     check(g.bizNetEstimate(g.me, g.me.biz[0]) > 0, 'una tienda con 1 empleado debería dar ganancia estimada');
+    g.actions = 1;
     check(g.fire(0).ok && g.me.biz[0].staff == 0, 'despedir cuesta indemnización');
   }
 

@@ -385,8 +385,9 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${p.biz[i].t.emoji} ${p.biz[i].t.name}',
+                  Text('${p.biz[i].t.emoji} ${p.biz[i].name}',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(p.biz[i].t.name, style: const TextStyle(color: Colors.black54, fontSize: 12)),
                   Text('Empleados: ${p.biz[i].staff}/${p.biz[i].t.cap} · '
                       'Ganancia estimada: ${money(g.bizNetEstimate(p, p.biz[i]))}/mes'
                       '${p.biz[i].closed > 0 ? ' · 🔥 CERRADO' : ''}'),
@@ -411,12 +412,38 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                   Text('Ganancia aprox.: ${money(t.base - t.fixed)}/mes sin empleados · riesgo '
                       '${t.vol >= 0.4 ? 'muy alto' : (t.vol >= 0.18 ? 'medio' : 'bajo')}',
                       style: const TextStyle(color: Colors.black54, fontSize: 13)),
-                  _wrap([_small('Abrir (1 acción)', () => act(g.buyBiz(t.id)))]),
+                  _wrap([
+                    _small('Abrir (1 acción)', () async {
+                      final n = await _askName(t);
+                      if (n != null) act(g.buyBiz(t.id, name: n));
+                    }),
+                  ]),
                 ]),
               ),
             ),
         ];
       });
+
+  Future<String?> _askName(BizType t) {
+    final ctl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('${t.emoji} Nombre de tu negocio'),
+        content: TextField(
+          controller: ctl,
+          maxLength: 22,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(hintText: 'Ej: ${t.name} El Progreso'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, ctl.text), child: const Text('¡Abrir!')),
+        ],
+      ),
+    );
+  }
 
   void _openBank() => _sheet('🏦 Banco', (act) {
         final p = g.me;
