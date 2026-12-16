@@ -162,8 +162,8 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
                 gradient: const LinearGradient(colors: [Color(0xFF00695C), Color(0xFF1565C0)]),
               ),
               child: const Text(
-                '🎲 Empiezas de cero: un dado decide tu rol. 1-3 💼 Empleado (sueldo, pero esperas un mes para cobrar); '
-                '4-6 🚀 Emprendedor (el banco te presta dinero, pero empiezas con deuda). Tira los dados y avanza por el tablero: '
+                '🎲 Empiezas de cero y eliges tu rol: 💼 Empleado (sueldo, pero esperas un mes para cobrar) o '
+                '🚀 Emprendedor (el banco te presta dinero, pero empiezas con deuda). Tira los dados y avanza por el tablero: '
                 'ahorra en el 🏦 banco, pide un 💳 préstamo, compra 🏠 propiedades y 🏪 negocios, '
                 'invierte en la 📈 bolsa y cobra rentas cuando otros caen en tus casillas.\n\n'
                 'Cada vuelta por la 🏁 salida es un mes: cobras y pagas gastos. '
@@ -298,9 +298,9 @@ class TableroHelpPage extends StatelessWidget {
   static const List<String> _rules = [
     '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen todos tus gastos. '
         'Si nadie lo logra, gana quien tenga más patrimonio (todo lo que tienes menos lo que debes) al terminar los turnos.',
-    '🎭 Tu rol|Al empezar tiras un dado: 1-3 eres 💼 EMPLEADO (tienes sueldo fijo pero empiezas sin dinero y debes esperar un mes para cobrar); '
-        '4-6 eres 🚀 EMPRENDEDOR (el banco te presta \$1.500 para empezar, pero comienzas con deuda). Cada casilla da algo distinto según tu rol.',
-    '🎲 Tu turno|Tira los dos dados y elige: avanzar la suma o solo uno de los dos dados (se marcan las casillas posibles). Luego haces lo que diga la casilla: comprar, pagar, ahorrar, pedir un préstamo…',
+    '🎭 Tu rol|Al empezar eliges: 💼 EMPLEADO (tienes sueldo fijo pero empiezas sin dinero y debes esperar un mes para cobrar); '
+        'o 🚀 EMPRENDEDOR (el banco te presta \$1.500 para empezar, pero comienzas con deuda). Cada casilla da algo distinto según tu rol.',
+    '🎲 Tu turno|Tira los dos dados y tu ficha avanza la suma. Luego, la tarjeta de la casilla se da la vuelta y haces lo que diga la casilla: comprar, pagar, ahorrar, pedir un préstamo…',
     '🏁 La salida es el fin de mes|Cada vez que pasas por la salida cobras sueldo, rentas y ganancias, y pagas alimentación, arriendo, transporte, '
         'seguros e intereses. Si no te alcanza, el juego usa tus ahorros… o te endeudas al 10% mensual. ¡Por eso conviene ahorrar!',
     '💼 Empieza desde cero|No tienes dinero ni empleo. Cae en 💼 Empleo para tener sueldo, en 🛠️ Trabajo extra para ganar dinero rápido, '
@@ -426,7 +426,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Empiezas sin dinero (o con una deuda) y un rol que te da ventajas distintas.\n\n'
-                    '1️⃣ Primero tira un dado: 1-3 eres 💼 Empleado, 4-6 eres 🚀 Emprendedor. Luego, en tu turno, toca 🎲 para tirar los dados.\n'
+                    '1️⃣ Primero elige tu rol (💼 Empleado o 🚀 Emprendedor) con las tarjetas. Luego, en tu turno, toca 🎲 para tirar los dados.\n'
                     '2️⃣ Tu ficha avanza sola la suma de los dos dados. Al caer en una casilla sale su tarjeta: se da la vuelta y te muestra tus opciones.\n'
                     '3️⃣ Aprovecha tu rol: el empleado cobra en la salida; el emprendedor puede abrir un negocio con descuento.\n'
                     '4️⃣ Cada vez que pasas por 🏁 es fin de mes: cobras y pagas gastos.\n'
@@ -453,46 +453,128 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
     }
   }
 
-  Future<void> _rollRole() async {
-    if (busy || g.phase != 'setup' || g.me.bot) return;
-    setState(() => busy = true);
-    Sfx.play('dice');
-    for (var i = 0; i < 6; i++) {
-      setState(() => dieA = _rnd.nextInt(6) + 1);
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-    }
-    if (!mounted) return;
-    final p = g.me;
-    g.rollRole();
-    setState(() {
-      dieA = p.roleDie;
-      dieB = 0;
-      busy = false;
-    });
-    final emp = p.role == 'emp';
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        title: Text(emp ? '💼 ¡Eres EMPLEADO!' : '🚀 ¡Eres EMPRENDEDOR!'),
-        content: Text(emp
-            ? 'Sacaste ${p.roleDie}. Tienes un trabajo con sueldo fijo, pero empiezas SIN dinero: '
-                'tendrás que esperar una vuelta (un mes) hasta pasar por la salida para cobrar.\n\n'
-                'Ventajas: sueldo seguro, crédito y entrada de solo 10% para propiedades, seguro de salud barato.\n'
-                'Cada casilla del tablero te da algo distinto según tu rol: tócalas para verlo.'
-            : 'Sacaste ${p.roleDie}. Pediste un crédito de \$1.500 al banco para emprender: tienes dinero para arrancar, '
-                'pero empiezas con una DEUDA que paga intereses cada mes.\n\n'
-                'Ventajas: 15% de descuento al comprar negocios, trabajo freelance mejor pagado, y tus estudios mejoran tus negocios.\n'
-                'Cada casilla del tablero te da algo distinto según tu rol: tócalas para verlo.'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('¡Vamos!'))],
+  Widget _roleCard(BuildContext c, String role) {
+    final emp = role == 'emp';
+    final color = emp ? const Color(0xFFBBDEFB) : const Color(0xFFFFE0B2);
+    final lines = emp
+        ? const [
+            '✅ Tienes trabajo con sueldo fijo.',
+            '⏳ Empiezas SIN dinero: cobras al pasar por la salida (en un mes).',
+            '🏠 Entrada de solo 10% para propiedades.',
+            '🩺 Seguro de salud barato.',
+            '🪪 Crédito más fácil.',
+          ]
+        : const [
+            '💰 Recibes \$1.500 del banco para arrancar.',
+            '💳 Empiezas con una DEUDA que paga intereses cada mes.',
+            '🏪 15% de descuento al comprar negocios.',
+            '🛠️ Trabajo freelance mejor pagado.',
+            '🎓 Los estudios mejoran tus negocios.',
+          ];
+    return SizedBox(
+      height: 330,
+      child: _FlipCard(
+        flip: true,
+        auto: false,
+        front: Container(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.black54, width: 3),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(emp ? '💼' : '🚀', style: const TextStyle(fontSize: 64)),
+              const SizedBox(height: 8),
+              Text(emp ? 'EMPLEADO' : 'EMPRENDEDOR',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 14),
+              const Text('Toca para\ngirar la tarjeta',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+            ],
+          ),
+        ),
+        back: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.black54, width: 3),
+          ),
+          child: Column(
+            children: [
+              Text(emp ? '💼 Empleado' : '🚀 Emprendedor',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final l in lines)
+                        Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(l, style: const TextStyle(fontSize: 12.5))),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(c, role),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                  child: Text('Elegir ${emp ? '💼' : '🚀'}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
-    if (!mounted) return;
+  }
+
+  Future<void> _rollRole() async {
+    if (busy || g.phase != 'setup' || g.me.bot) return;
+    final p = g.me;
+    final role = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => Dialog(
+        insetPadding: const EdgeInsets.all(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${p.token} ${p.name}: elige tu rol',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              const Text('Toca una tarjeta para girarla y ver qué incluye.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _roleCard(c, 'emp')),
+                  const SizedBox(width: 10),
+                  Expanded(child: _roleCard(c, 'ent')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (role == null || !mounted) return;
+    setState(() {
+      g.chooseRole(role);
+      dieA = 0;
+      dieB = 0;
+    });
+    Sfx.play('coin');
     g.runBots();
     _syncVis();
     setState(() {
-      dieA = 0;
-      dieB = 0;
       handoff = humans > 1 && !g.me.bot;
     });
   }
@@ -784,8 +866,8 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
           color: _kindColor(s.kind),
           borderRadius: BorderRadius.circular(corner ? 8 : 4),
           border: Border.all(
-              color: hl ? Colors.amber[800]! : (o == null ? Colors.black26 : _pc[o % 4]),
-              width: hl ? 3 : (o == null ? 0.6 : 2.4)),
+              color: hl ? Colors.amber[800]! : (here.contains(g.cur) ? _pc[g.cur % 4] : (o == null ? Colors.black26 : _pc[o % 4])),
+              width: hl ? 3 : (here.contains(g.cur) ? 3.2 : (o == null ? 0.6 : 2.4))),
         ),
         child: Stack(
           children: [
@@ -816,28 +898,6 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                 child: Text(
                   g.mortgaged.contains(i) ? '⛔' : ((g.level[i] ?? 0) >= 5 ? '🏨' : '🏠${g.level[i]}'),
                   style: TextStyle(fontSize: c * 0.25, fontWeight: FontWeight.bold),
-                ),
-              ),
-            if (here.isNotEmpty)
-              Align(
-                alignment: const Alignment(0, 0.15),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final k in here)
-                      Container(
-                        width: c * 0.42,
-                        height: c * 0.42,
-                        margin: const EdgeInsets.symmetric(horizontal: 0.5),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: _pc[k % 4], width: 2),
-                        ),
-                        child: Text(g.ps[k].token, style: TextStyle(fontSize: c * 0.26)),
-                      ),
-                  ],
                 ),
               ),
           ],
@@ -883,12 +943,12 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             ),
           ),
           if (g.phase == 'setup' && !p.bot && !busy) ...[
-            const Text('Tira el dado para saber tu rol:\n1-3 💼 Empleado · 4-6 🚀 Emprendedor',
+            const Text('Elige tu rol:\n💼 Empleado  o  🚀 Emprendedor',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             FilledButton.icon(
               onPressed: _rollRole,
-              icon: const Text('🎲', style: TextStyle(fontSize: 20)),
-              label: const Text('Tirar para el rol', style: TextStyle(fontWeight: FontWeight.w900)),
+              icon: const Text('🃏', style: TextStyle(fontSize: 20)),
+              label: const Text('Elegir mi rol', style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
           if (canRoll && p.jail > 0)
@@ -986,21 +1046,58 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             const SizedBox(height: 8),
             LayoutBuilder(builder: (context, box) {
               final w = box.maxWidth;
-              final c = w / 10;
+              final c = w / 11.4; // casilla
+              final m = c * 0.7; // margen para las fichas, fuera del tablero
+              final tk = c * 0.74; // tamaño de la ficha
+              final tokens = <Widget>[];
+              for (var i = 0; i < tBoard; i++) {
+                final here = [for (var k = 0; k < g.ps.length; k++) if (vis[k] == i) k];
+                if (here.isEmpty) continue;
+                final r = _row(i), cl = _col(i);
+                final dx = cl == 0 ? -1.0 : (cl == 9 ? 1.0 : 0.0);
+                final dy = r == 0 ? -1.0 : (r == 9 ? 1.0 : 0.0);
+                final vertical = dx != 0 && dy == 0; // borde izquierdo/derecho: se reparten hacia abajo
+                final cx = m + (cl + 0.5) * c + dx * (c * 0.5 + m * 0.5);
+                final cy = m + (r + 0.5) * c + dy * (c * 0.5 + m * 0.5);
+                for (var n = 0; n < here.length; n++) {
+                  final off = (n - (here.length - 1) / 2) * tk * 0.85;
+                  final x = cx + (vertical ? 0 : off);
+                  final y = cy + (vertical ? off : 0);
+                  final k = here[n];
+                  tokens.add(Positioned(
+                    left: x - tk / 2,
+                    top: y - tk / 2,
+                    width: tk,
+                    height: tk,
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _pc[k % 4], width: k == g.cur ? 3.5 : 2.2),
+                        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 3)],
+                      ),
+                      child: Text(g.ps[k].token, style: TextStyle(fontSize: tk * 0.58)),
+                    ),
+                  ));
+                }
+              }
               return SizedBox(
                 width: w,
-                height: w,
+                height: c * 10 + m * 2,
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Positioned(left: c, top: c, width: c * 8, height: c * 8, child: _center(c)),
+                    Positioned(left: m + c, top: m + c, width: c * 8, height: c * 8, child: _center(c)),
                     for (var i = 0; i < tBoard; i++)
                       Positioned(
-                        left: _col(i) * c,
-                        top: _row(i) * c,
+                        left: m + _col(i) * c,
+                        top: m + _row(i) * c,
                         width: c,
                         height: c,
                         child: _cell(i, c),
                       ),
+                    ...tokens,
                   ],
                 ),
               );
@@ -1131,8 +1228,9 @@ class TableroEndPage extends StatelessWidget {
 /// mostrar las opciones.
 class _FlipCard extends StatefulWidget {
   final bool flip;
+  final bool auto;
   final Widget front, back;
-  const _FlipCard({required this.flip, required this.front, required this.back});
+  const _FlipCard({required this.flip, required this.front, required this.back, this.auto = true});
   @override
   State<_FlipCard> createState() => _FlipCardState();
 }
@@ -1144,11 +1242,11 @@ class _FlipCardState extends State<_FlipCard> with SingleTickerProviderStateMixi
   @override
   void initState() {
     super.initState();
-    if (widget.flip) {
+    if (widget.flip && widget.auto) {
       Future<void>.delayed(const Duration(milliseconds: 1100), () {
         if (mounted) _c.forward();
       });
-    } else {
+    } else if (!widget.flip) {
       _c.value = 1;
     }
   }

@@ -91,6 +91,23 @@ void main() {
   }
   check(tSquares[1].kind == 'job', 'el empleo debe estar justo después de la salida');
 
+  // --- Elegir rol
+  {
+    final g = mk(1, n: 2, humans: 2);
+    check(!g.chooseRole('xx'), 'rol inválido se rechaza');
+    check(g.chooseRole('ent'), 'elegir emprendedor');
+    check(g.me.role == '' && g.cur == 1, 'pasa al siguiente jugador');
+    check(g.chooseRole('emp'), 'elegir empleado');
+    check(g.ps[0].role == 'ent' && g.ps[0].cash == 1500 && g.ps[0].debt == 1500, 'emprendedor elegido: dinero y deuda');
+    check(g.ps[1].role == 'emp' && g.ps[1].employed && g.ps[1].cash == 0, 'empleado elegido: trabajo y sin dinero');
+    check(g.phase == 'roll', 'empieza el juego');
+    final h = mk(1, n: 2, humans: 2);
+    for (final a in g.journal) {
+      h.apply(a);
+    }
+    check(h.ps[0].role == 'ent' && h.ps[1].role == 'emp', 'el diario reproduce los roles elegidos');
+  }
+
   // --- Inicio sin dinero
   {
     final g = mk(1, n: 2, humans: 2);

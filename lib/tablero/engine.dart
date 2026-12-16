@@ -386,6 +386,7 @@ class TGame {
   /// Repite una acción registrada. Devuelve false si no era válida.
   bool apply(String a) {
     if (a == 'r') return rollRole();
+    if (a.startsWith('r:')) return chooseRole(a.substring(2));
     if (a == 'roll') return roll();
     if (a == 'j') return payJail();
     if (a.startsWith('m:')) return move(a.substring(2));
@@ -493,24 +494,40 @@ class TGame {
   // ------------------------------------------------------------------
   // Dados y movimiento
   // ------------------------------------------------------------------
-  /// Al empezar: un dado decide el rol. 1-3 = empleado, 4-6 = emprendedor.
+  /// Al empezar: un dado decide el rol (lo usan los robots). 1-3 = empleado, 4-6 = emprendedor.
   bool rollRole() {
     if (phase != 'setup') return false;
-    final p = me;
     _rec('r');
     final d = rng.nextInt(6) + 1;
-    p.roleDie = d;
+    me.roleDie = d;
     d1 = d;
     d2 = 0;
-    if (d <= 3) {
+    _setRole(d <= 3 ? 'emp' : 'ent', 'sacó $d');
+    return true;
+  }
+
+  /// Un jugador humano elige su rol: 'emp' (empleado) o 'ent' (emprendedor).
+  bool chooseRole(String role) {
+    if (phase != 'setup' || (role != 'emp' && role != 'ent')) return false;
+    _rec('r:$role');
+    me.roleDie = 0;
+    d1 = 0;
+    d2 = 0;
+    _setRole(role, 'eligió');
+    return true;
+  }
+
+  void _setRole(String role, String how) {
+    final p = me;
+    if (role == 'emp') {
       p.role = 'emp';
       p.employed = true;
-      _say('🎲 ${p.name} sacó $d: ¡EMPLEADO! Tiene trabajo, pero sin dinero: cobrará al pasar por la salida (en un mes).');
+      _say('💼 ${p.name} $how: ¡EMPLEADO! Tiene trabajo, pero sin dinero: cobrará al pasar por la salida (en un mes).');
     } else {
       p.role = 'ent';
       p.cash = 1500;
       p.loans.add(TLoan(1500, 0.025, 'banco'));
-      _say('🎲 ${p.name} sacó $d: ¡EMPRENDEDOR! Pidió un crédito de ${tMoney(1500)} al banco para empezar: tiene dinero, pero también una deuda.');
+      _say('🚀 ${p.name} $how: ¡EMPRENDEDOR! Pidió un crédito de ${tMoney(1500)} al banco para empezar: tiene dinero, pero también una deuda.');
     }
     p.history
       ..clear()
@@ -520,7 +537,6 @@ class TGame {
       cur = 0;
       phase = 'roll';
     }
-    return true;
   }
 
   /// Pagar la fianza antes de tirar (salir de la cárcel).
