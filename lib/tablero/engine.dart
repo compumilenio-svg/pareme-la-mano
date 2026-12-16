@@ -395,6 +395,17 @@ class TGame {
     return v;
   }
 
+  /// Ingreso pasivo mensual que exige la libertad financiera: 25% más que los
+  /// gastos del mes (que ya incluyen intereses) y nunca menos de $800.
+  int freedomNeed(TPlayer p) => max(800, (p.expenses * 1.25).round());
+
+  /// Libertad financiera: pasivos con holgura, patrimonio sólido y sin deuda de emergencia.
+  bool freedomOk(TPlayer p) =>
+      p.passive >= freedomNeed(p) &&
+      netWorth(p) >= 3000 &&
+      p.cash >= 0 &&
+      p.loans.every((l) => l.kind != 'emergencia');
+
   /// Casillas que faltan para pasar por la Salida (fin de mes).
   int toPayday(TPlayer p) => p.pos == 0 ? tBoard : tBoard - p.pos;
 
@@ -848,9 +859,9 @@ class TGame {
     if (p.loans.every((l) => l.kind != 'emergencia') && p.cash >= 0) p.credit = min(850, p.credit + 8);
     p.history.add(netWorth(p));
     // Libertad financiera
-    if (freedom == null && p.laps >= 2 && p.passive >= max(400, p.expenses)) {
+    if (freedom == null && p.laps >= 2 && freedomOk(p)) {
       freedom = ps.indexOf(p);
-      _say('🏝️ ¡${p.name} logró LIBERTAD FINANCIERA! Sus ingresos pasivos (${tMoney(p.passive)}) cubren sus gastos (${tMoney(p.expenses)}). El juego terminará al acabar esta ronda.');
+      _say('🏝️ ¡${p.name} logró LIBERTAD FINANCIERA! Sus ingresos pasivos (${tMoney(p.passive)}) cubren con holgura sus gastos e intereses (${tMoney(p.expenses)}) y su patrimonio es ${tMoney(netWorth(p))}. El juego terminará al acabar esta ronda.');
     }
     return true;
   }

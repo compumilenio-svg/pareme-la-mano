@@ -301,7 +301,7 @@ class TableroHelpPage extends StatelessWidget {
   const TableroHelpPage({super.key});
 
   static const List<String> _rules = [
-    '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen todos tus gastos. '
+    '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen con holgura (25% más) todos tus gastos e intereses, con un patrimonio de al menos \$3.000. '
         'Si nadie lo logra, gana quien tenga más patrimonio (todo lo que tienes menos lo que debes) al terminar los turnos.',
     '🎭 Tu rol|Al empezar eliges: 💼 EMPLEADO (tienes sueldo fijo pero empiezas sin dinero y debes esperar un mes para cobrar); '
         'o 🚀 EMPRENDEDOR (sin sueldo, vive de sus negocios). Empiezas con \$0, pero puedes tomar un crédito inicial: el empleado hasta \$1.500 (16% anual), el emprendedor un microcrédito de hasta \$5.000 (10% anual). Todo en dólares (USD), con el Sueldo Básico de Ecuador (\$470). Cada casilla da algo distinto según tu rol.',
@@ -666,7 +666,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               for (final l in p.report) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(l)),
               const Divider(),
               Text('Ingresos pasivos: ${tMoney(p.passive)} · Gastos: ${tMoney(p.expenses)}'),
-              const Text('🏝️ Libertad financiera = ingresos pasivos ≥ gastos (y al menos \$400).',
+              const Text('🏝️ Libertad financiera = ingresos pasivos ≥ gastos + intereses + 25% (mínimo \$800), patrimonio de al menos \$3.000 y sin deudas de emergencia.',
                   style: TextStyle(fontSize: 12, color: Colors.black54)),
             ],
           ),
@@ -867,7 +867,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             const SizedBox(height: 10),
             Text('Ingresos pasivos ≈ ${tMoney(g.passiveNow(p))} / mes\nGastos ≈ ${tMoney(g.expenseNow(p))} / mes',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(g.passiveNow(p) >= max(400, g.expenseNow(p))
+            Text(g.freedomOk(p)
                 ? '🏝️ ¡Ya cubres tus gastos con ingresos pasivos!'
                 : 'Meta: que tus ingresos pasivos superen tus gastos.'),
             const SizedBox(height: 6),
@@ -1197,14 +1197,14 @@ class TableroEndPage extends StatelessWidget {
   String _whyWon() {
     final o = g.standings();
     final w = g.ps[o.first];
-    final need = max(400, w.expenses);
+    final need = g.freedomNeed(w);
     if (g.freedom != null) {
       final f = g.ps[g.freedom!];
-      final n = max(400, f.expenses);
+      final n = g.freedomNeed(f);
       return '🏝️ ${f.name} ganó por LIBERTAD FINANCIERA.\n\n'
           'Eso significa que sus ingresos pasivos (dinero que entra sin trabajar: rentas de propiedades, ganancias de negocios e intereses del ahorro) '
-          'fueron de ${tMoney(f.passive)} al mes, y sus gastos de ${tMoney(f.expenses)}. '
-          'Para lograrlo hacen falta ingresos pasivos de al menos ${tMoney(n)} (y que cubran todos los gastos), después de dar al menos 2 vueltas.\n\n'
+          'fueron de ${tMoney(f.passive)} al mes, y sus gastos con intereses de ${tMoney(f.expenses)}. '
+          'Para lograrlo hacen falta ingresos pasivos de al menos ${tMoney(n)} (gastos + intereses + 25% de holgura, mínimo \$800), un patrimonio de al menos \$3.000 y ninguna deuda de emergencia, después de dar al menos 2 vueltas.\n\n'
           'Cuando alguien lo logra, se termina la ronda y gana esa persona, aunque otros tengan más efectivo. '
           'Los demás se ordenan por patrimonio (todo lo que tienen menos lo que deben).\n\n'
           '👇 Abajo ves lo que hizo cada jugador.';
@@ -1212,7 +1212,7 @@ class TableroEndPage extends StatelessWidget {
     return '📊 Nadie logró la libertad financiera, así que gana quien tiene más PATRIMONIO (lo que posee menos lo que debe): '
         '${w.name} con ${tMoney(g.netWorth(w))}.\n\n'
         'Para la libertad financiera hacía falta que los ingresos pasivos (rentas, negocios, intereses) cubrieran los gastos '
-        '(mínimo ${tMoney(need)} al mes).\n\n👇 Abajo ves lo que hizo cada jugador.';
+        '(en tu caso, ${tMoney(need)} al mes) y que además el patrimonio fuera de al menos \$3.000.\n\n👇 Abajo ves lo que hizo cada jugador.';
   }
 
   Widget _playerSummary(TPlayer p) {
@@ -1225,7 +1225,7 @@ class TableroEndPage extends StatelessWidget {
       '🏪 Negocios: ${biz.isEmpty ? 'ninguno' : biz.join(', ')}.',
       '💰 Cobró ${tMoney(p.rentGot)} en rentas y pagó ${tMoney(p.rentPaid)} en rentas a otros.',
       '📈 Ingresos pasivos del último mes: ${tMoney(p.passive)} · Gastos: ${tMoney(p.expenses)}'
-          '${p.passive >= max(400, p.expenses) ? ' ✅ (los cubre)' : ' (no alcanzan a cubrir los gastos)'}.',
+          '${g.freedomOk(p) ? ' ✅ (libertad lograda)' : ' (aún no alcanza para la libertad)'}.',
       '💳 Deudas al final: ${tMoney(p.debt)} · Efectivo: ${tMoney(p.cash)} · Ahorro: ${tMoney(p.savings + p.poliza)}.',
       if (p.bankrupt > 0) '💥 Se quedó sin dinero ${p.bankrupt} vez/veces.',
       if (p.evaded > 0) '⛓️ Evadió impuestos.',
