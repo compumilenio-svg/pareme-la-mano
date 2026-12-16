@@ -173,8 +173,9 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
         color: isNew ? const Color(0xFF3A2A66) : null,
         child: ListTile(
           leading: Text(cl.emoji, style: const TextStyle(fontSize: 28)),
-          title: Text(cl.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text(cl.text),
+          title: Text(cl.name,
+              style: TextStyle(fontWeight: FontWeight.bold, color: isNew ? Colors.white : null)),
+          subtitle: Text(cl.text, style: TextStyle(color: isNew ? const Color(0xFFEDE7F6) : null)),
         ),
       );
 
