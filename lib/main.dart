@@ -15,6 +15,7 @@ import 'pares/pares_pages.dart';
 import 'billar/billar_pages.dart';
 import 'detective/detective_pages.dart';
 import 'vida/vida_pages.dart';
+import 'monopolio/monopolio_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
 import 'room_page.dart';
@@ -224,6 +225,17 @@ class MenuPage extends StatelessWidget {
                     'Resuelve misterios: mansiones, casas tenebrosas, museos y trenes · pistas, sospechosos y deducción'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const DetectiveMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('🏙️', style: TextStyle(fontSize: 32)),
+                title: const Text('Dueños de Ecuador'),
+                subtitle: const Text(
+                    'Monopolio clásico con lugares de Ecuador: compra propiedades, construye casas y hoteles, cobra rentas y arruina a tus rivales. 2 a 6 jugadores o robots.'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MonopolioMenuPage()),
                 ),
               ),
             ),
