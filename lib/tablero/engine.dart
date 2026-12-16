@@ -145,7 +145,6 @@ class TPlayer {
   int bonusSalary = 0;
   final Set<int> props = {}; // inmuebles
   final Map<int, int> biz = {}; // cuadrado -> empleados
-  final Set<int> reformed = {};
   double stock = 0, crypto = 0; // unidades
   int goods = 0, goodsAge = 0;
   bool car = false;
@@ -204,6 +203,7 @@ class TGame {
   String? lastEventBy;
   int? freedom; // jugador que logró libertad financiera
   final Map<int, int> owner = {}; // cuadrado -> jugador
+  final Set<int> reformed = {}; // inmuebles remodelados
 
   // Mercado
   double stockPx = 100, cryptoPx = 20, re = 1.0, goodsMul = 1.0, infl = 1.0;
@@ -376,9 +376,9 @@ class TGame {
     p.savings = 0;
     p.props.clear();
     p.biz.clear();
-    p.reformed.clear();
     for (final k in owner.keys.where((k) => owner[k] == ps.indexOf(p)).toList()) {
       owner.remove(k);
+      reformed.remove(k);
     }
     p.stock = 0;
     p.crypto = 0;
