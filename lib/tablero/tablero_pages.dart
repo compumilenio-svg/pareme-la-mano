@@ -227,6 +227,13 @@ class TableroHelpPage extends StatelessWidget {
         'o en 💳 Préstamo si quieres empezar un negocio.',
     '🏠 Propiedades y 🏪 negocios|Si caes en una casilla sin dueño puedes comprarla (al contado o con crédito). '
         'Si otro jugador cae en tu casilla, te paga. Además te dan ingresos cada mes.',
+    '🏠 Renta, casas y hoteles (como en el Monopoly)|Si caes en una propiedad o negocio ajeno, le PAGAS RENTA al dueño. '
+        'Si un jugador junta todo un grupo de color (monopolio), la renta se duplica y puede construir casas (hasta 4) y luego un hotel: '
+        'la renta llega a ser 15 veces mayor. Construye parejo en todo el grupo. Si no puedes pagar, vendes, hipotecas… o quiebras y tus bienes pasan al dueño al que le debes.',
+    '⛓️ Cárcel|Se llega por la casilla "Ve a la cárcel", por tres dobles seguidos o por evadir impuestos. Para salir: paga \$150 de fianza o saca dobles (3 intentos; al tercero pagas igual).',
+    '🎲 Dobles|Si sacas el mismo número en los dos dados, tiras otra vez al terminar. Tres dobles seguidos mandan a la cárcel.',
+    '🏦 Hipotecas|Una propiedad sin construcciones se puede hipotecar: recibes dinero al instante, pero no cobra renta hasta que la recuperes.',
+    '🏖️ Fondo común|Los impuestos y multas se juntan en el fondo común. Quien cae en 🏖️ Descanso lo cobra.',
     '🧾 Impuestos|Cuando caes en 🧾 declaras tus ingresos. Evadir da menos gasto, pero puedes ser auditado: multa del triple y cárcel.',
     '🛡️ Seguros|Salud, negocio y legal. Cuestan poco al mes y te salvan de emergencias carísimas.',
     '🎴 Eventos|Crisis de la bolsa, pandemia, inflación, ciberataques, bonos… Cada uno trae una lección del mundo real.',
@@ -566,7 +573,15 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             ],
             if (s.ownable) ...[
               const SizedBox(height: 8),
-              Text('Precio: ${tMoney(s.cost)}\nIngreso mensual: ≈${tMoney(s.income)}\nSi otro cae aquí paga: ${tMoney(s.landing)}'),
+              Text('Precio: ${tMoney(s.cost)}\nIngreso mensual: ≈${tMoney(s.income)}\n'
+                  'Renta si otro cae aquí: ${tMoney(s.landing)}'
+                  '${o != null ? ' (ahora: ${tMoney(g.rentOf(i))})' : ''}\n'
+                  'Con todo el grupo (monopolio): ${tMoney(s.landing * 2)}\n'
+                  '1 casa: ${tMoney((s.landing * tRentMult[1]).round())} · 2: ${tMoney((s.landing * tRentMult[2]).round())} · '
+                  '3: ${tMoney((s.landing * tRentMult[3]).round())} · 4: ${tMoney((s.landing * tRentMult[4]).round())}\n'
+                  '🏨 Hotel: ${tMoney((s.landing * tRentMult[5]).round())}\n'
+                  'Cada construcción cuesta ${tMoney((s.cost * 0.25).round())}.\n'
+                  'Grupo: ${tGroupNames[tGroupOf(i)]} ${tGroups[tGroupOf(i)].map((x) => tSquares[x].emoji).join(' ')}'),
               const SizedBox(height: 6),
               Text(o == null ? '🆓 Sin dueño' : '👤 Dueño: ${g.ps[o].name}',
                   style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -660,6 +675,15 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                 left: 1,
                 child: Text('${(s.cost / 1000).toStringAsFixed(s.cost % 1000 == 0 ? 0 : 1)}k',
                     style: TextStyle(fontSize: c * 0.22, fontWeight: FontWeight.bold, color: Colors.black54)),
+              ),
+            if (s.ownable && o != null && ((g.level[i] ?? 0) > 0 || g.mortgaged.contains(i)))
+              Positioned(
+                top: 0,
+                right: 1,
+                child: Text(
+                  g.mortgaged.contains(i) ? '⛔' : ((g.level[i] ?? 0) >= 5 ? '🏨' : '🏠${g.level[i]}'),
+                  style: TextStyle(fontSize: c * 0.25, fontWeight: FontWeight.bold),
+                ),
               ),
             if (here.isNotEmpty)
               Positioned(
@@ -757,11 +781,24 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               label: const Text('Tirar para el rol', style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
+          if (canRoll && p.jail > 0)
+            Text('⛓️ En la cárcel: paga ${tMoney(tJailFee)} o intenta sacar dobles (${p.jail} intentos)',
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+          if (canRoll && p.jail > 0)
+            OutlinedButton(
+              onPressed: p.cash >= tJailFee
+                  ? () {
+                      g.payJail();
+                      setState(() {});
+                    }
+                  : null,
+              child: Text('💵 Pagar fianza ${tMoney(tJailFee)}'),
+            ),
           if (canRoll)
             FilledButton.icon(
               onPressed: _roll,
               icon: const Text('🎲', style: TextStyle(fontSize: 20)),
-              label: const Text('Tirar dados', style: TextStyle(fontWeight: FontWeight.w900)),
+              label: Text(p.jail > 0 ? 'Intentar dobles' : 'Tirar dados', style: const TextStyle(fontWeight: FontWeight.w900)),
             ),
           if (canEnd)
             FilledButton(onPressed: _endTurn, child: const Text('✅ Terminar turno', style: TextStyle(fontWeight: FontWeight.w900))),
@@ -834,6 +871,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               chip(p.role == 'emp' ? '💼 Empleado' : (p.role == 'ent' ? '🚀 Emprendedor' : '🎲 Sin rol')),
               chip(p.employed ? '✅ Con sueldo' : '⛔ Sin sueldo'),
               chip('🪪 ${p.credit}'),
+              chip('🏖️ Fondo común ${tMoney(g.pot)}'),
             ]),
             const SizedBox(height: 8),
             LayoutBuilder(builder: (context, box) {

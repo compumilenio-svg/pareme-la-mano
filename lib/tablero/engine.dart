@@ -18,6 +18,17 @@ const int tStaffCost = 400;
 const int tStaffGain = 90;
 const double tTaxRate = 0.15;
 const Map<String, int> tPremium = {'salud': 35, 'negocio': 60, 'legal': 25};
+const List<List<int>> tGroups = [
+  [3, 11, 30],
+  [19, 25, 33],
+  [6, 14, 22],
+  [29, 32],
+];
+const List<String> tGroupNames = ['Residencial', 'Comercial', 'Negocios de barrio', 'Tecnología e industria'];
+const List<double> tRentMult = [1, 2.5, 5, 8, 11, 15];
+const int tJailFee = 150;
+int tGroupOf(int sq) => tGroups.indexWhere((g) => g.contains(sq));
+
 const Map<String, List<String>> tRoleNotes = {
   'start': ['Tu sueldo llega aquí cada mes.', 'Aquí se liquidan las ganancias de tus negocios.'],
   'job': ['Pides un ascenso: tu sueldo sube \$40 (hasta 3 veces).', 'Si tu negocio no despega, puedes emplearte.'],
@@ -61,7 +72,7 @@ const List<TSq> tSquares = [
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
   TSq('clothes', '👕', 'Ropa y gustos', 'Un gusto personal: da felicidad, pero no es una inversión.'),
   TSq('ins', '🛡️', 'Seguros', 'Contrata o cancela seguros de salud, negocio y legal. Cuestan poco al mes.'),
-  TSq('rest', '🏖️', 'Descanso', 'Vacaciones. Puedes darte un gusto o seguir ahorrando.'),
+  TSq('rest', '🏖️', 'Descanso / Fondo común', 'Vacaciones. Además cobras el fondo común: lo que se juntó de impuestos y multas de todos.'),
   TSq('prop', '🌳', 'Terreno', 'Un terreno: renta poco, pero su precio sube con el tiempo.', cost: 1500, income: 30, landing: 100),
   TSq('import', '🚢', 'Importaciones', 'Compra mercadería barata en el exterior para venderla luego en el Mercado.'),
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
@@ -154,6 +165,8 @@ class TPlayer {
   String name;
   String role = ''; // emp | ent
   int roleDie = 0;
+  int dbl = 0; // dobles seguidos
+  int skip = 0; // turnos perdidos (juicio)
   final bool bot;
   final String style; // ahorrador | equilibrado | arriesgado
   int cash = 0, savings = 0, pos = 0;
@@ -220,7 +233,10 @@ class TGame {
   String? lastEventBy;
   int? freedom; // jugador que logró libertad financiera
   final Map<int, int> owner = {}; // cuadrado -> jugador
-  final Set<int> reformed = {}; // inmuebles remodelados
+  final Map<int, int> level = {}; // casas/hoteles (0..5)
+  final Set<int> mortgaged = {}; // casillas hipotecadas (no cobran renta)
+  int pot = 0; // fondo común (impuestos y multas)
+  TPlayer? _creditor;
 
   // Mercado
   double stockPx = 100, cryptoPx = 20, re = 1.0, goodsMul = 1.0, infl = 1.0;
@@ -249,8 +265,34 @@ class TGame {
   // ------------------------------------------------------------------
   // Patrimonio
   // ------------------------------------------------------------------
-  int propValue(int sq) => (tSquares[sq].cost * re * (reformed.contains(sq) ? 1.2 : 1)).round();
-  int bizValue(TPlayer p, int sq) => (tSquares[sq].cost * 0.8).round() + (p.biz[sq] ?? 0) * 150;
+  int buildCost(int sq) => (tSquares[sq].cost * 0.25).round();
+  int propValue(int sq) => (tSquares[sq].cost * re + (level[sq] ?? 0) * buildCost(sq) * 0.8).round();
+  int bizValue(TPlayer p, int sq) =>
+      (tSquares[sq].cost * 0.8).round() + (p.biz[sq] ?? 0) * 150 + ((level[sq] ?? 0) * buildCost(sq) * 0.8).round();
+
+  bool ownsGroup(int pi, int sq) => tGroups[tGroupOf(sq)].every((x) => owner[x] == pi);
+
+  bool canBuild(TPlayer p, int sq) {
+    final pi = ps.indexOf(p);
+    if (owner[sq] != pi) return false;
+    final lvl = level[sq] ?? 0;
+    if (lvl >= 5 || !ownsGroup(pi, sq)) return false;
+    final grp = tGroups[tGroupOf(sq)];
+    if (grp.any(mortgaged.contains)) return false;
+    final minL = grp.map((x) => level[x] ?? 0).reduce(min);
+    return lvl <= minL && p.cash >= buildCost(sq);
+  }
+
+  /// Renta que paga quien cae en [sq] (0 si no tiene dueño o está hipotecada).
+  int rentOf(int sq) {
+    final o = owner[sq];
+    if (o == null || mortgaged.contains(sq)) return 0;
+    final lvl = level[sq] ?? 0;
+    var r = tSquares[sq].landing * tRentMult[lvl];
+    if (lvl == 0 && ownsGroup(o, sq)) r *= 2;
+    if (pandemic > 0 && tSquares[sq].kind == 'biz') r *= 0.5;
+    return r.round();
+  }
 
   int netWorth(TPlayer p) {
     var v = p.cash + p.savings - p.debt;
@@ -310,14 +352,16 @@ class TGame {
 
   int _propIncome(TPlayer p, int s) {
     final t = tSquares[s];
-    var v = t.income * (reformed.contains(s) ? 1.3 : 1.0) * (pandemic > 0 && s == 25 ? 0.6 : 1.0);
+    if (mortgaged.contains(s)) return 0;
+    var v = t.income * (1 + 0.35 * (level[s] ?? 0)) * (pandemic > 0 && s == 25 ? 0.6 : 1.0);
     if (pandemic > 0 && s == 33) v *= 0.5;
     return v.round();
   }
 
   int _bizBase(TPlayer p, int s) {
     final t = tSquares[s];
-    var v = (t.income + (p.biz[s] ?? 0) * tStaffGain).toDouble();
+    if (mortgaged.contains(s)) return 0;
+    var v = (t.income * (1 + 0.35 * (level[s] ?? 0)) + (p.biz[s] ?? 0) * tStaffGain).toDouble();
     if (pandemic > 0 && (s == 14 || s == 6)) v *= 0.5;
     v *= 1 + 0.1 * p.edu;
     if (bigSales > 0) v *= 1.4;
@@ -342,6 +386,7 @@ class TGame {
   bool apply(String a) {
     if (a == 'r') return rollRole();
     if (a == 'roll') return roll();
+    if (a == 'j') return payJail();
     if (a.startsWith('m:')) return move(a.substring(2));
     if (a == 'end') return endTurn();
     if (a.startsWith('c:')) return choose(a.substring(2));
@@ -408,12 +453,25 @@ class TGame {
     p.bankrupt++;
     p.cash = 0;
     p.savings = 0;
+    final cr = _creditor;
+    final pi = ps.indexOf(p);
+    for (final k in owner.keys.where((k) => owner[k] == pi).toList()) {
+      mortgaged.remove(k);
+      if (cr != null && cr != p) {
+        owner[k] = ps.indexOf(cr);
+        if (tSquares[k].kind == 'prop') {
+          cr.props.add(k);
+        } else {
+          cr.biz[k] = 0;
+        }
+      } else {
+        owner.remove(k);
+        level.remove(k);
+      }
+    }
+    if (cr != null && cr != p) _say('🏚️ Sus propiedades pasan a ${cr.name}, que era su acreedor.');
     p.props.clear();
     p.biz.clear();
-    for (final k in owner.keys.where((k) => owner[k] == ps.indexOf(p)).toList()) {
-      owner.remove(k);
-      reformed.remove(k);
-    }
     p.stock = 0;
     p.crypto = 0;
     p.goods = 0;
@@ -464,13 +522,25 @@ class TGame {
     return true;
   }
 
+  /// Pagar la fianza antes de tirar (salir de la cárcel).
+  bool payJail() {
+    final p = me;
+    if (phase != 'roll' || p.jail <= 0 || p.cash < tJailFee) return false;
+    _rec('j');
+    p.cash -= tJailFee;
+    pot += tJailFee;
+    p.jail = 0;
+    _say('💵 ${p.name} paga la fianza de ${tMoney(tJailFee)} y sale de la cárcel.');
+    return true;
+  }
+
   bool roll() {
     if (phase != 'roll') return false;
     final p = me;
     _rec('roll');
-    if (p.jail > 0) {
-      p.jail--;
-      _say('⛓️ ${p.name} está en la cárcel y pierde el turno (${p.jail == 0 ? 'ya sale' : 'le falta ${p.jail}'}).');
+    if (p.skip > 0) {
+      p.skip--;
+      _say('⚖️ ${p.name} pierde este turno por el juicio.');
       d1 = 0;
       d2 = 0;
       pending = null;
@@ -479,9 +549,38 @@ class TGame {
     }
     d1 = rng.nextInt(6) + 1;
     d2 = rng.nextInt(6) + 1;
-    phase = 'move';
     pending = null;
-    _say('🎲 ${p.name} sacó $d1 y $d2. Elige cómo avanzar.');
+    if (p.jail > 0) {
+      if (d1 == d2) {
+        p.jail = 0;
+        p.dbl = 0;
+        _say('🎲 ¡Dobles ($d1 y $d2)! ${p.name} sale de la cárcel y avanza.');
+        phase = 'move';
+      } else {
+        p.jail--;
+        if (p.jail == 0) {
+          _say('🎲 ${p.name} sacó $d1 y $d2: tercer intento sin dobles, paga la fianza y sale.');
+          final ok = _pay(p, tJailFee, 'la fianza');
+          if (ok) pot += tJailFee;
+          phase = ok ? 'move' : 'decide';
+        } else {
+          _say('🎲 ${p.name} sacó $d1 y $d2: sin dobles, sigue en la cárcel (le quedan ${p.jail} intentos).');
+          phase = 'decide';
+        }
+      }
+      return true;
+    }
+    if (d1 == d2) {
+      p.dbl++;
+      if (p.dbl >= 3) {
+        _say('🎲 ¡Tercer doble seguido! ${p.name} va directo a la cárcel.');
+        _goJail(p, 'Tres dobles seguidos levantan sospechas.');
+        phase = 'decide';
+        return true;
+      }
+    }
+    phase = 'move';
+    _say('🎲 ${p.name} sacó $d1 y $d2${d1 == d2 ? ' (¡dobles! tirará otra vez)' : ''}. Elige cómo avanzar.');
     return true;
   }
 
@@ -659,6 +758,11 @@ class TGame {
             lesson: 'Diferencia entre necesidades y gustos: los gustos van después de ahorrar.');
         break;
       case 'rest':
+        if (pot > 0) {
+          p.cash += pot;
+          _say('🏖️ Recibes el fondo común: ${tMoney(pot)} (impuestos y multas que pagaron todos).');
+          pot = 0;
+        }
         pending = TPending('rest', '🏖️ Descanso', 'Unas vacaciones cuestan ${tMoney(200)}. Dan mucha felicidad.',
             [TOpt('vac', '🌴 Vacaciones (${tMoney(200)})', enabled: p.cash >= 200), TOpt('end', 'Seguir')]);
         break;
@@ -713,8 +817,9 @@ class TGame {
 
   void _goJail(TPlayer p, String why) {
     p.pos = 9;
-    p.jail = 2;
-    _say('🚔 ¡${p.name} va a la cárcel! Pierde 2 turnos. $why');
+    p.jail = 3;
+    p.dbl = 0;
+    _say('🚔 ¡${p.name} va a la cárcel! Para salir: paga ${tMoney(tJailFee)} o saca dobles (3 intentos). $why');
     p.lessons.add('Pasaste por la cárcel: $why');
     pending = null;
   }
@@ -843,30 +948,64 @@ class TGame {
               : 'Un negocio genera ganancias aunque no trabajes, pero puede tener pérdidas.');
     } else if (o == me_) {
       final opts = <TOpt>[];
-      var text = 'Es tuyo. Valor actual: ${tMoney(s.kind == 'prop' ? propValue(p.pos) : bizValue(p, p.pos))}.';
-      if (s.kind == 'biz') {
-        final st = p.biz[p.pos] ?? 0;
-        text += ' Empleados: $st/2.';
-        opts.add(TOpt('hire', '🧑‍💼 Contratar empleado (${tMoney(tStaffCost)}) → +${tMoney(tStaffGain)} al mes', enabled: st < 2 && p.cash >= tStaffCost));
-      } else {
-        final r = reformed.contains(p.pos);
-        opts.add(TOpt('reform', '🔨 Remodelar (${tMoney((s.cost * 0.25).round())}) → +30% renta y +20% valor',
-            enabled: !r && p.cash >= (s.cost * 0.25).round()));
+      final sq = p.pos;
+      final lvl = level[sq] ?? 0;
+      final gi = tGroupOf(sq);
+      final full = ownsGroup(me_, sq);
+      var text = 'Es tuyo. Valor actual: ${tMoney(s.kind == 'prop' ? propValue(sq) : bizValue(p, sq))}.\n'
+          'Renta si alguien cae aquí: ${tMoney(rentOf(sq))}.';
+      if (mortgaged.contains(sq)) text += '\n⛔ Está hipotecada: no cobra renta ni da ingresos.';
+      if (lvl > 0) text += '\n${lvl >= 5 ? '🏨 Tiene hotel/cadena' : '🏠 Tiene $lvl casa(s)/sucursal(es)'}.';
+      if (!full) {
+        text += '\n🔒 Para construir casas y hoteles necesitas TODO el grupo "${tGroupNames[gi]}" (${tGroups[gi].map((x) => tSquares[x].emoji).join(' ')}). Con todo el grupo, la renta se duplica.';
+      } else if (lvl == 0 && !mortgaged.contains(sq)) {
+        text += '\n🌟 ¡Tienes todo el grupo (monopolio)! La renta se duplica y puedes construir.';
       }
-      opts.add(TOpt('sell', '💸 Vender'));
+      if (s.kind == 'biz') {
+        final st = p.biz[sq] ?? 0;
+        text += '\nEmpleados: $st/2.';
+        opts.add(TOpt('hire', '🧑‍💼 Contratar empleado (${tMoney(tStaffCost)}) → +${tMoney(tStaffGain)} al mes', enabled: st < 2 && p.cash >= tStaffCost));
+      }
+      if (lvl < 5) {
+        opts.add(TOpt('build', '${lvl == 4 ? '🏨 Construir hotel/cadena' : '🏠 Construir casa/sucursal ${lvl + 1}'} (${tMoney(buildCost(sq))}) → renta ${tMoney((s.landing * tRentMult[lvl + 1]).round())}',
+            enabled: canBuild(p, sq)));
+      }
+      if (lvl > 0) opts.add(TOpt('unbuild', '🔻 Vender una construcción (+${tMoney((buildCost(sq) / 2).round())})'));
+      if (mortgaged.contains(sq)) {
+        final ln = p.loans.where((l) => l.kind == 'prenda' && l.sq == sq).toList();
+        final cost = ln.isEmpty ? 0 : (ln.first.principal * 1.1).round();
+        opts.add(TOpt('unpledge', '✅ Deshipotecar (${tMoney(cost)})', enabled: ln.isNotEmpty && p.cash >= cost));
+      } else {
+        opts.add(TOpt('pledge', '🏦 Hipotecar (recibes ${tMoney((s.cost * 0.5).round())}, sin renta mientras tanto)', enabled: lvl == 0 && p.noLoan == 0));
+      }
+      opts.add(const TOpt('sell', '💸 Vender'));
       opts.add(const TOpt('end', 'Seguir'));
-      pending = TPending('own', '${s.emoji} ${s.name}', text, opts);
+      pending = TPending('own', '${s.emoji} ${s.name}', text, opts,
+          lesson: 'Monopolio: con todo el grupo duplicas la renta y puedes construir casas y hoteles, que la multiplican hasta 15 veces.');
     } else {
       final who = ps[o];
-      var fee = s.landing;
-      if (pandemic > 0 && s.kind == 'biz') fee = (fee / 2).round();
-      _say('${s.emoji} ${s.name} es de ${who.name}: pagas ${tMoney(fee)}.');
+      final fee = rentOf(p.pos);
+      if (fee <= 0) {
+        _say('${s.emoji} ${s.name} es de ${who.name}, pero está hipotecada: no cobra renta.');
+        return;
+      }
+      final lvl = level[p.pos] ?? 0;
+      final extra = lvl >= 5
+          ? ' (¡con hotel!)'
+          : (lvl > 0 ? ' (con $lvl casa(s))' : (ownsGroup(o, p.pos) ? ' (¡renta doble: tiene todo el grupo!)' : ''));
+      _say('${s.emoji} ${s.name} es de ${who.name}: pagas ${tMoney(fee)}$extra.');
       final before = p.cash;
-      final ok = _pay(p, fee, s.kind == 'prop' ? 'la renta' : 'tu compra');
+      _creditor = who;
+      final ok = _pay(p, fee, 'la renta');
+      _creditor = null;
       if (ok) {
         who.cash += fee;
         who.taxBase += fee;
         _say('💰 ${who.name} cobra ${tMoney(fee)} (tú tenías ${tMoney(before)}).');
+        pending = TPending('rent', '💸 Pagas renta',
+            '${s.emoji} ${s.name} es de ${who.name}.\nRenta: ${tMoney(fee)}$extra.',
+            [const TOpt('end', 'Pagar y seguir')],
+            lesson: 'Los dueños de propiedades cobran cada vez que alguien cae allí: es ingreso pasivo. Con monopolio y hoteles la renta se dispara.');
       }
     }
   }
@@ -941,7 +1080,8 @@ class TGame {
           _pay(p, 50, 'los abogados');
         } else {
           _pay(p, 500, 'los abogados');
-          p.jail = 1;
+          p.skip = 1;
+          pot += 500;
           _say('⚖️ Pierdes un turno por el juicio.');
         }
         break;
@@ -1060,6 +1200,7 @@ class TGame {
       case 'taxfull':
         final due = taxDue(p);
         _pay(p, due, 'los impuestos');
+        pot += due;
         p.taxPaid += due;
         p.taxBase = 0;
         _say('🧾 Declaraste todo y pagaste ${tMoney(due)}. ¡Buen ciudadano!');
@@ -1068,12 +1209,14 @@ class TGame {
         final due = taxDue(p);
         final half = (due / 2).round();
         _pay(p, half, 'los impuestos');
+        pot += half;
         p.taxPaid += half;
         p.taxBase = 0;
         if (rng.nextDouble() < 0.35) {
           final fine = (due - half) * 3;
           _say('🔍 ¡Auditoría! Te descubren: pagas una multa de ${tMoney(fine)}.');
           _pay(p, fine, 'la multa');
+          pot += fine;
           p.credit = max(300, p.credit - 40);
           p.evaded++;
           _goJail(p, 'Evadiste impuestos.');
@@ -1086,10 +1229,32 @@ class TGame {
         p.biz[p.pos] = (p.biz[p.pos] ?? 0) + 1;
         _say('🧑‍💼 Contrataste un empleado en ${sq.name}: ganará ${tMoney(tStaffGain)} más al mes.');
         break;
-      case 'reform':
-        p.cash -= (sq.cost * 0.25).round();
-        reformed.add(p.pos);
-        _say('🔨 Remodelaste ${sq.name}: más renta y más valor.');
+      case 'build':
+        final lv = (level[p.pos] ?? 0) + 1;
+        p.cash -= buildCost(p.pos);
+        level[p.pos] = lv;
+        _say(lv >= 5
+            ? '🏨 ¡${p.name} construye un HOTEL/cadena en ${sq.name}! Renta: ${tMoney(rentOf(p.pos))}.'
+            : '🏠 ${p.name} construye ${lv > 1 ? 'otra' : 'una'} casa/sucursal en ${sq.name}. Renta: ${tMoney(rentOf(p.pos))}.');
+        break;
+      case 'unbuild':
+        level[p.pos] = (level[p.pos] ?? 1) - 1;
+        p.cash += (buildCost(p.pos) / 2).round();
+        _say('🔻 Vendiste una construcción de ${sq.name}.');
+        break;
+      case 'pledge':
+        final loan = (sq.cost * 0.5).round();
+        p.cash += loan;
+        p.loans.add(TLoan(loan, 0.015, 'prenda', sq: p.pos));
+        mortgaged.add(p.pos);
+        _say('🏦 Hipotecaste ${sq.name}: recibes ${tMoney(loan)}, pero no cobra renta hasta que la recuperes.');
+        break;
+      case 'unpledge':
+        final ln = p.loans.firstWhere((l) => l.kind == 'prenda' && l.sq == p.pos);
+        p.cash -= (ln.principal * 1.1).round();
+        p.loans.remove(ln);
+        mortgaged.remove(p.pos);
+        _say('✅ Recuperaste ${sq.name}: vuelve a cobrar renta.');
         break;
       case 'sell':
         _sellAsset(p, p.pos);
@@ -1205,7 +1370,8 @@ class TGame {
     owner.remove(sq);
     p.props.remove(sq);
     p.biz.remove(sq);
-    reformed.remove(sq);
+    level.remove(sq);
+    mortgaged.remove(sq);
     _say('💸 ${p.name} vende ${t.name} y recibe ${tMoney(max(0, v))} (tras pagar su hipoteca).');
   }
 
@@ -1215,6 +1381,14 @@ class TGame {
   bool endTurn() {
     if (phase != 'decide' || pending != null) return false;
     _rec('end');
+    final pl = me;
+    if (d1 > 0 && d1 == d2 && pl.dbl > 0 && pl.dbl < 3 && pl.jail == 0 && pl.skip == 0) {
+      turnLog.clear();
+      phase = 'roll';
+      _say('🎲 ¡Dobles! ${pl.name} tira otra vez.');
+      return true;
+    }
+    pl.dbl = 0;
     cur++;
     turnLog.clear();
     phase = 'roll';
@@ -1303,7 +1477,7 @@ class TGame {
           final canMort = p.style != 'ahorrador' && p.cash >= pr * downRate(p, sq) + buffer ~/ 2 && p.debt < 5000;
           v = canBuy ? 60 : (canMort ? 45 : 0);
         } else if (o == ps.indexOf(p)) {
-          v = s.kind == 'biz' && (p.biz[sq] ?? 0) < 2 && p.cash >= tStaffCost + buffer ? 20 : 0;
+          v = canBuild(p, sq) && p.cash >= buildCost(sq) + buffer ~/ 2 ? 30 : (s.kind == 'biz' && (p.biz[sq] ?? 0) < 2 && p.cash >= tStaffCost + buffer ? 20 : 0);
         } else {
           v = -s.landing / 12;
         }
@@ -1339,6 +1513,7 @@ class TGame {
       rollRole();
       return;
     }
+    if (p.jail > 0 && p.cash >= tJailFee + 400) payJail();
     roll();
     if (phase == 'move') move(_botMove(p));
     var g = 0;
@@ -1377,8 +1552,8 @@ class TGame {
         if (ok('mort') && p.style != 'ahorrador' && p.cash >= (pr * downRate(p, p.pos)) + buffer ~/ 2 && p.debt < 5000) return 'mort';
         return 'end';
       case 'own':
+        if (ok('build') && p.cash >= buildCost(p.pos) + buffer ~/ 2) return 'build';
         if (ok('hire') && p.cash >= tStaffCost + buffer) return 'hire';
-        if (ok('reform') && p.cash >= 1500 + buffer) return 'reform';
         return 'end';
       case 'bank':
         if (p.debt > 0 && p.cash > 600) {

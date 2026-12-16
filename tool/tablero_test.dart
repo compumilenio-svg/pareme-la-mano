@@ -36,6 +36,7 @@ void invariants(TGame g, String tag) {
       check((p.biz[s] ?? 0) <= 2, '$tag: demasiados empleados');
     }
     check(g.netWorth(p).abs() < 1000000, '$tag: patrimonio absurdo');
+    check(p.jail >= 0 && p.jail <= 3, '$tag: cárcel fuera de rango');
   }
   for (final e in g.owner.entries) {
     final p = g.ps[e.value];
@@ -63,7 +64,7 @@ void humanTurn(TGame g) {
     var pick = 'end';
     for (final o in pd.opts) {
       if (!o.enabled) continue;
-      if (['job', 'study', 'buy', 'hire', 'dep25', 'loan500', 'ins_salud', 'taxfull'].contains(o.id)) {
+      if (['job', 'study', 'buy', 'build', 'hire', 'dep25', 'loan500', 'ins_salud', 'taxfull'].contains(o.id)) {
         pick = o.id;
         break;
       }
@@ -122,6 +123,124 @@ void main() {
       }
     }
     check(emps > 30 && ents > 30, 'los dos roles deben salir ($emps/$ents)');
+  }
+
+  // --- Mecánicas tipo Monopoly: renta, monopolio, casas/hotel, hipoteca, cárcel
+  {
+    TGame fresh() {
+      final g = mk(3, n: 2, humans: 2);
+      while (g.phase == 'setup') {
+        g.rollRole();
+      }
+      g.ps[0].cash = 5000;
+      g.ps[1].cash = 5000;
+      return g;
+    }
+
+    void giveTo(TGame g, int pi, int sq) {
+      g.owner[sq] = pi;
+      if (tSquares[sq].kind == 'prop') {
+        g.ps[pi].props.add(sq);
+      } else {
+        g.ps[pi].biz[sq] = 0;
+      }
+    }
+
+    // Caer en propiedad ajena: se paga renta
+    var g = fresh();
+    giveTo(g, 1, 3);
+    g.ps[0].pos = 1;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    g.move('a');
+    check(g.ps[0].cash == 5000 - 160 && g.ps[1].cash == 5000 + 160, 'se paga renta al dueño (${g.ps[0].cash})');
+    check(g.pending != null && g.pending!.kind == 'rent', 'aviso de renta pagada');
+    g.choose('end');
+
+    // Monopolio: renta doble
+    g = fresh();
+    for (final s in [3, 11, 30]) {
+      giveTo(g, 1, s);
+    }
+    check(g.rentOf(3) == 320, 'monopolio duplica la renta (${g.rentOf(3)})');
+    // Construir casas y hotel (parejo)
+    g.cur = 1;
+    g.phase = 'decide';
+    g.ps[1].pos = 3;
+    g.pending = null;
+    g.d1 = 0;
+    g.d2 = 0;
+    g.ps[1].pos = 1;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
+    check(g.pending != null && g.pending!.kind == 'own', 'cayó en su propiedad');
+    check(g.choose('build') && g.level[3] == 1, 'construye una casa');
+    check(g.rentOf(3) == (160 * tRentMult[1]).round(), 'renta con 1 casa');
+    check(!g.pending!.opts.firstWhere((o) => o.id == 'build').enabled, 'construcción pareja: no otra casa antes que en las demás');
+    for (final s in [3, 11, 30]) {
+      g.level[s] = 4;
+    }
+    g.ps[1].pos = 3;
+    g.pending = null;
+    g.phase = 'decide';
+    g.ps[1].cash = 5000;
+    g.ps[1].pos = 1;
+    g.cur = 1;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
+    check(g.choose('build') && g.level[3] == 5, 'construye hotel');
+    check(g.rentOf(3) == (160 * 15).round(), 'renta de hotel');
+    check(g.netWorth(g.ps[1]) > 0, 'patrimonio con hotel');
+
+    // Hipoteca: sin renta mientras tanto
+    g = fresh();
+    giveTo(g, 0, 19);
+    g.ps[0].pos = 17;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
+    final c0 = g.ps[0].cash;
+    check(g.choose('pledge') && g.mortgaged.contains(19), 'hipotecar');
+    check(g.ps[0].cash > c0 && g.rentOf(19) == 0, 'hipoteca da dinero y quita la renta');
+    check(g.choose('unpledge') && !g.mortgaged.contains(19), 'deshipotecar');
+
+    // Cárcel: ve a la cárcel, y se sale pagando o con dobles
+    g = fresh();
+    g.ps[0].pos = 25;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    g.move('a');
+    check(g.ps[0].pos == 9 && g.ps[0].jail == 3, 'va a la cárcel');
+    g.phase = 'roll';
+    g.cur = 0;
+    final cj = g.ps[0].cash;
+    check(g.payJail() && g.ps[0].jail == 0 && g.ps[0].cash == cj - tJailFee && g.pot >= tJailFee, 'pagar fianza');
+    g.ps[0].jail = 3;
+    var turns = 0;
+    while (g.ps[0].jail > 0 && turns++ < 5) {
+      g.phase = 'roll';
+      g.cur = 0;
+      g.roll();
+      if (g.phase == 'move') break;
+    }
+    check(g.ps[0].jail == 0 && turns <= 3, 'se sale de la cárcel en máximo 3 intentos ($turns)');
+
+    // Quiebra por renta: las propiedades pasan al acreedor
+    g = fresh();
+    giveTo(g, 1, 30);
+    g.level[30] = 5;
+    g.ps[0].cash = 0;
+    g.ps[0].loans.add(TLoan(5900, 0.02, 'banco'));
+    g.ps[0].pos = 28;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
+    check(g.ps[0].bankrupt >= 1, 'quiebra por renta impagable');
+    check(g.owner.values.every((v) => v == 1) || g.owner.isEmpty || g.ps[1].props.contains(30), 'el acreedor conserva sus bienes');
   }
 
   // --- Partidas completas solo con robots
