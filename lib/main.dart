@@ -14,7 +14,7 @@ import 'parchis/parchis_pages.dart';
 import 'pares/pares_pages.dart';
 import 'billar/billar_pages.dart';
 import 'detective/detective_pages.dart';
-import 'tablero/tablero_pages.dart';
+import 'vida/vida_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
 import 'room_page.dart';
@@ -229,12 +229,12 @@ class MenuPage extends StatelessWidget {
             ),
             Card(
               child: ListTile(
-                leading: const Text('🎲', style: TextStyle(fontSize: 32)),
-                title: const Text('Magnate: el tablero de las finanzas'),
+                leading: const Text('🧭', style: TextStyle(fontSize: 32)),
+                title: const Text('Vida: libertad financiera'),
                 subtitle: const Text(
-                    'Juego de tablero con dados tipo Monopoly: empiezas sin dinero, consigue empleo, préstamos, propiedades, negocios e inversiones'),
+                    'Simulador de vida de los 20 a los 60 años: sueldo básico, gastos, deudas, pareja, hijos, propiedades e inversiones. ¿Lograrás la libertad financiera?'),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const TableroMenuPage()),
+                  MaterialPageRoute(builder: (_) => const VidaMenuPage()),
                 ),
               ),
             ),

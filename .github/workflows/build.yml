@@ -128,8 +128,8 @@ jobs:
         run: dart run tool/billar_test.dart
       - name: Pruebas del juego de detective
         run: dart run tool/detective_test.dart
-      - name: Pruebas del juego de tablero
-        run: dart run tool/tablero_test.dart
+      - name: Pruebas del simulador de vida
+        run: dart run tool/vida_test.dart
       - run: flutter build apk --release --obfuscate --split-debug-info=build/symbols
 
       - uses: actions/upload-artifact@v4
