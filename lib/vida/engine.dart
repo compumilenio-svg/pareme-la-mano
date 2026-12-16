@@ -145,6 +145,7 @@ class VPlayer {
   bool done = false;
   int cardCount = 0;
   int kidsBorn = 0;
+  int bankrupt = 0;
 }
 
 class VGame {
@@ -201,13 +202,13 @@ class VGame {
     const fun = [20.0, 60.0, 140.0, 300.0];
     final k = kidsAtHome(p);
     var e = housingCost(p);
-    e += food[p.life] * f * (1 + (p.partner ? 0.7 : 0) + k * 0.3);
-    e += 65 * f * ((p.ownsHome || p.housing == 'casa') ? 1.3 : 1.0) * (1 + (p.partner ? 0.3 : 0));
+    e += food[p.life] * f * (p.housing == 'padres' ? 0.7 : 1.0) * (1 + (p.partner ? 0.7 : 0) + k * 0.3);
+    e += 65 * f * (p.housing == 'padres' ? 0.5 : ((p.ownsHome || p.housing == 'casa') ? 1.3 : 1.0)) * (1 + (p.partner ? 0.3 : 0));
     e += (p.car == 0 ? 40 : (p.car == 1 ? 110 : 180)) * f;
     e += fun[p.life] * f * (p.partner ? 1.6 : 1.0);
     e += k * 220 * f;
     if (p.insHealth) e += 45 * f * (1 + (p.partner ? 0.8 : 0) + k * 0.4);
-    if (p.studyLeft > 0) e += (p.studying == 'uni' ? 1200 : 900) * f / 12;
+    if (p.studyLeft > 0) e += (p.studying == 'uni' ? 600 : 500) * f / 12;
     return e;
   }
 
@@ -350,11 +351,11 @@ class VGame {
     const gw = '💼 Trabajo y estudios';
     if (p.studyLeft == 0 && p.edu == 0) {
       add('study_tec', gw, '🎓 Carrera técnica (2 años)',
-          'Cuesta ~${vMoney(900 * f)} al año y trabajas medio tiempo (cobras ~65%). Al terminar, tu sueldo base sube.');
+          'Cuesta ~${vMoney(500 * f)} al año y trabajas medio tiempo (cobras ~65%). Al terminar, tu sueldo base sube.');
     }
     if (p.studyLeft == 0 && p.edu < 2) {
       add('study_uni', gw, '🎓 Universidad (${p.edu == 1 ? 3 : 4} años)',
-          'Cuesta ~${vMoney(1200 * f)} al año y trabajas medio tiempo (cobras ~55%). Al terminar, el sueldo base sube mucho.');
+          'Cuesta ~${vMoney(600 * f)} al año y trabajas medio tiempo (cobras ~55%). Al terminar, el sueldo base sube mucho.');
     }
     if (p.studyLeft > 0) {
       add('study_stop', gw, '🚪 Abandonar los estudios', 'Pierdes lo avanzado y vuelves a tiempo completo.');
@@ -520,10 +521,12 @@ class VGame {
 
   /// Ejecuta una acción. Devuelve '' si salió bien o un mensaje de error.
   String _act(VPlayer p, String id) {
-    final list = actions(p);
-    final a = list.where((x) => x.id == id).toList();
-    if (a.isEmpty) return 'Acción no disponible';
-    if (!a.first.ok) return a.first.why.isEmpty ? 'No disponible' : a.first.why;
+    if (!id.startsWith('mv:')) {
+      final list = actions(p);
+      final a = list.where((x) => x.id == id).toList();
+      if (a.isEmpty) return 'Acción no disponible';
+      if (!a.first.ok) return a.first.why.isEmpty ? 'No disponible' : a.first.why;
+    }
     final f = pf(p);
     final parts = id.split(':');
     switch (parts[0]) {
@@ -666,7 +669,7 @@ class VGame {
         p.used.add('date');
         if (!p.partner) {
           _spend(p, 150 * f);
-          if (rng.nextDouble() < 0.45) {
+          if (rng.nextDouble() < 0.30) {
             p.partner = true;
             p.bond = 55;
             p.partnerWorks = rng.nextDouble() < 0.7;
@@ -762,7 +765,7 @@ class VGame {
       }
     }
 
-    var x = amt == 'all' ? get(from) : double.parse(amt);
+    var x = amt == 'all' ? get(from) : (double.tryParse(amt) ?? 0);
     x = min(x, get(from));
     if (x <= 0) return 'Nada que mover';
     set(from, get(from) - x);
@@ -834,6 +837,8 @@ class VGame {
       r.rent *= 1.03;
     }
     if (p.car > 0) p.carValue *= (p.car == 2 ? 0.88 : 0.92);
+
+    _checkInsolvency(p, rep);
 
     // negocio
     if (p.bizCap > 0) {
@@ -914,6 +919,52 @@ class VGame {
       p.story.add('A los ${p.age} logras la LIBERTAD FINANCIERA: tus ingresos pasivos (${vMoney(passiveMonth(p))}/mes) cubren con holgura tus gastos.');
     }
     if (p.freedomAge != null || p.age >= vEndAge) p.done = true;
+  }
+
+  /// Si las deudas caras superan 10 meses de ingresos, los bancos embargan: se liquida todo y se perdona el resto.
+  void _checkInsolvency(VPlayer p, List<String> rep) {
+    final bad = p.loans
+        .where((l) => l.kind == 'tarjeta' || l.kind == 'consumo')
+        .fold(0.0, (a, l) => a + l.principal);
+    final cap = 10 * max(incomeMonth(p), 250 * pf(p));
+    if (bad <= cap) return;
+    p.cash += p.savings + p.invest;
+    p.savings = 0;
+    p.invest = 0;
+    if (p.car > 0) {
+      p.cash += p.carValue * 0.8;
+      _payOffRef(p, 'car');
+      p.car = 0;
+      p.carValue = 0;
+    }
+    for (final r in p.rentals.toList()) {
+      p.cash += r.value * 0.9;
+      _payOffRef(p, 'r:${r.id}');
+      p.rentals.remove(r);
+    }
+    if (p.ownsHome) {
+      p.cash += p.homeValue * 0.9;
+      _payOffRef(p, 'home');
+      p.ownsHome = false;
+      p.homeValue = 0;
+      p.housing = 'cuarto';
+      p.rentMult = 1.0;
+    }
+    if (p.bizCap > 0) {
+      p.cash += p.bizCap * 0.5;
+      p.bizCap = 0;
+      p.bizMgr = false;
+    }
+    final paid = _payDebt(p, max(0.0, p.cash));
+    p.cash -= paid;
+    if (p.cash < 0) p.cash = 0;
+    final forgiven = p.loans.where((l) => l.kind == 'tarjeta' || l.kind == 'consumo').fold(0.0, (a, l) => a + l.principal);
+    p.loans.removeWhere((l) => l.kind == 'tarjeta' || l.kind == 'consumo');
+    p.bankrupt++;
+    p.life = 0;
+    p.happy = max(0.0, p.happy - 20);
+    rep.add('💥 ¡INSOLVENCIA! Tus deudas de tarjeta y consumo (${vMoney(bad)}) superaron 10 meses de tus ingresos: el banco embarga todo lo que tienes y perdona el resto (${vMoney(forgiven)}). Empiezas de nuevo, pero con muy mala reputación.');
+    p.story.add('A los ${p.age} caes en insolvencia: el banco embarga tus bienes.');
   }
 
   // ------------------------------------------------------------------
@@ -1589,9 +1640,23 @@ class VGame {
       if (p.bizCap > 0 && p.cash > buffer + 1000 * f && can('biz_inv')) a('biz_inv');
       if (p.bizCap >= 4000 * f && can('biz_mgr')) a('biz_mgr');
     }
-    if (st != 'ahorrador' && p.age >= 28 && p.age <= 48 && !badDebt(p) && p.rentals.length < 3) {
-      final c = actions(p).where((x) => x.id == 'buy_r:cuarto' && x.ok).toList();
-      if (c.isNotEmpty && p.cash > c.first.cost + buffer) a('buy_r:cuarto');
+    final homeAge = st == 'ahorrador' ? 32 : (st == 'equilibrado' ? 30 : 28);
+    if (!p.ownsHome && p.age >= homeAge && p.age <= 48 && !badDebt(p) && p.studyLeft == 0) {
+      final c = actions(p).where((x) => x.id == 'buy:depto' && !x.why.startsWith('La cuota')).toList();
+      if (c.isNotEmpty && liquid(p) >= c.first.cost + buffer) {
+        _raise(p, c.first.cost.toDouble() + 1);
+        a('buy:depto');
+      }
+    }
+    if (st != 'ahorrador' && p.age >= 28 && p.age <= 48 && !badDebt(p) && p.rentals.length < 3 && p.studyLeft == 0) {
+      for (final t in ['depto', 'cuarto']) {
+        final c = actions(p).where((x) => x.id == 'buy_r:$t' && !x.why.startsWith('La cuota')).toList();
+        if (c.isNotEmpty && liquid(p) >= c.first.cost + buffer * 1.5) {
+          _raise(p, c.first.cost.toDouble() + 1);
+          a('buy_r:$t');
+          break;
+        }
+      }
     }
     // ahorro e inversión
     final surplus = p.cash - buffer;
@@ -1601,6 +1666,18 @@ class VGame {
       if (toSav > 1) apply('a:mv:cash:sav:${toSav.floor()}');
       final rest = p.cash - buffer;
       if (rest > 1) apply('a:mv:cash:inv:${rest.floor()}');
+    }
+  }
+
+  void _raise(VPlayer p, double amt) {
+    var need = amt - p.cash;
+    if (need <= 0) return;
+    final s = min(need, p.savings);
+    if (s > 0) apply('a:mv:sav:cash:${s.ceil()}');
+    need = amt - p.cash;
+    if (need > 0) {
+      final i = min(need, p.invest);
+      if (i > 0) apply('a:mv:inv:cash:${i.ceil()}');
     }
   }
 

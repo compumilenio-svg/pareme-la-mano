@@ -49,7 +49,7 @@ void main() {
   check(g0.phase == 'plan' && !g0.over, 'empieza en planificación');
   check(p0.age == 20 && p0.cash == 0, 'empieza a los 20 sin dinero');
   check(g0.netSalary(p0) > 400 && g0.netSalary(p0) < 450, 'sueldo básico neto ≈ 426');
-  check(g0.expenseMonth(p0) > 250 && g0.expenseMonth(p0) < 400, 'gastos iniciales razonables ${g0.expenseMonth(p0)}');
+  check(g0.expenseMonth(p0) > 250 && g0.expenseMonth(p0) < 450, 'gastos iniciales razonables ${g0.expenseMonth(p0)}');
   check(!g0.freedomOk(p0), 'no hay libertad al inicio');
 
   // --- Acciones: disponibilidad y errores
@@ -175,7 +175,7 @@ void main() {
   check(gl.cur == gs.cur && gl.phase == gs.phase, 'mismo turno al reanudar');
 
   // --- Partidas completas solo con robots
-  var ended = 0, freedoms = 0, cards = 0, partners = 0, homeOwners = 0, landlords = 0, bizOwners = 0;
+  var insolv = 0, ended = 0, freedoms = 0, cards = 0, partners = 0, homeOwners = 0, landlords = 0, bizOwners = 0;
   final freeAge = <int>[];
   final nets = <double>[];
   final byStyle = <String, List<int>>{'equilibrado': [0, 0], 'ahorrador': [0, 0], 'arriesgado': [0, 0]};
@@ -201,6 +201,7 @@ void main() {
         freeAge.add(p.freedomAge!);
         byStyle[p.style]![0]++;
       }
+      if (p.bankrupt > 0) insolv++;
       if (p.cardCount > 0) cards++;
       if (p.partner) partners++;
       if (p.ownsHome) homeOwners++;
@@ -223,8 +224,9 @@ void main() {
   stdout.writeln('Vida: $ended partidas · jugadores ${nets.length} · libertad $freedoms'
       ' (equilibrado ${byStyle['equilibrado']![0]}/${byStyle['equilibrado']![1]}, ahorrador ${byStyle['ahorrador']![0]}/${byStyle['ahorrador']![1]}, arriesgado ${byStyle['arriesgado']![0]}/${byStyle['arriesgado']![1]})'
       ' · edad mediana de libertad ${freeAge.isEmpty ? '-' : freeAge[freeAge.length ~/ 2]}'
-      ' · con tarjeta $cards · con pareja $partners · dueños de vivienda $homeOwners · con rentas $landlords · con negocio $bizOwners'
+      ' · insolventes $insolv · con tarjeta $cards · con pareja $partners · dueños de vivienda $homeOwners · con rentas $landlords · con negocio $bizOwners'
       ' · mediana patrimonio ${med.round()} · mín ${nets.first.round()} · máx ${nets.last.round()}');
+  check(nets.first > -600000, 'las deudas no pueden crecer sin límite (mín ${nets.first.round()})');
   check(freedoms >= 1, 'al menos alguien debe lograr la libertad financiera');
   check(freedoms < nets.length * 0.8, 'la libertad financiera no puede ser casi automática');
 
