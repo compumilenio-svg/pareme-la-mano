@@ -1,0 +1,876 @@
+// Pantallas de "Camino a la Libertad Financiera" (juego de tablero con dados).
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../sfx.dart';
+import 'engine.dart';
+
+final ThemeData _ttheme = ThemeData(
+  useMaterial3: true,
+  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00897B)),
+  scaffoldBackgroundColor: const Color(0xFFEFF6F4),
+);
+
+const List<Color> _pc = [Color(0xFF1565C0), Color(0xFFC62828), Color(0xFF2E7D32), Color(0xFFEF6C00)];
+
+Color _kindColor(String k) {
+  switch (k) {
+    case 'start':
+      return const Color(0xFFA5D6A7);
+    case 'job':
+    case 'gig':
+      return const Color(0xFF90CAF9);
+    case 'bank':
+      return const Color(0xFF80CBC4);
+    case 'loan':
+      return const Color(0xFFEF9A9A);
+    case 'edu':
+      return const Color(0xFFCE93D8);
+    case 'shop':
+    case 'clothes':
+    case 'health':
+    case 'car':
+      return const Color(0xFFFFCC80);
+    case 'prop':
+      return const Color(0xFFD7CCC8);
+    case 'biz':
+      return const Color(0xFFFFF59D);
+    case 'event':
+      return const Color(0xFFF8BBD0);
+    case 'stock':
+    case 'crypto':
+      return const Color(0xFFC5E1A5);
+    case 'tax':
+      return const Color(0xFFCFD8DC);
+    case 'jail':
+    case 'gojail':
+      return const Color(0xFF9E9E9E);
+    case 'ins':
+      return const Color(0xFF80DEEA);
+    case 'import':
+    case 'market':
+      return const Color(0xFFBCAAA4);
+    default:
+      return const Color(0xFFDCEDC8);
+  }
+}
+
+// ======================================================================
+// Menú
+// ======================================================================
+
+class _Setup {
+  String name;
+  bool bot;
+  String style;
+  _Setup(this.name, this.bot, this.style);
+}
+
+class TableroMenuPage extends StatefulWidget {
+  const TableroMenuPage({super.key});
+  @override
+  State<TableroMenuPage> createState() => _TableroMenuPageState();
+}
+
+class _TableroMenuPageState extends State<TableroMenuPage> {
+  int rounds = 40;
+  final List<_Setup> ps = [
+    _Setup('Jugador 1', false, 'equilibrado'),
+    _Setup('Ana', true, 'ahorrador'),
+    _Setup('Beto', true, 'arriesgado'),
+  ];
+  static const _styles = {'ahorrador': 'Ahorrador', 'equilibrado': 'Equilibrado', 'arriesgado': 'Arriesgado'};
+
+  void _start() {
+    if (ps.every((p) => p.bot)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Necesitas al menos un jugador humano.')));
+      return;
+    }
+    // Los humanos primero, luego los robots.
+    final order = [...ps.where((p) => !p.bot), ...ps.where((p) => p.bot)];
+    final players = <TPlayer>[];
+    for (var i = 0; i < order.length; i++) {
+      var n = order[i].name.trim();
+      if (n.isEmpty) n = order[i].bot ? 'Robot ${i + 1}' : 'Jugador ${i + 1}';
+      players.add(TPlayer(n, bot: order[i].bot, style: order[i].style));
+    }
+    final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
+    final g = TGame(players, rounds: rounds, seed: seed);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TableroPlayPage(g: g)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _ttheme,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Camino a la Libertad Financiera')),
+        body: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(colors: [Color(0xFF00695C), Color(0xFF1565C0)]),
+              ),
+              child: const Text(
+                '🎲 Empiezas SIN dinero y sin empleo. Tira los dados y avanza por el tablero: '
+                'busca un 💼 empleo, ahorra en el 🏦 banco, pide un 💳 préstamo, compra 🏠 propiedades y 🏪 negocios, '
+                'invierte en la 📈 bolsa y cobra rentas cuando otros caen en tus casillas.\n\n'
+                'Cada vuelta por la 🏁 salida es un mes: cobras y pagas gastos. '
+                'Gana quien logre la libertad financiera o tenga más patrimonio al final.',
+                style: TextStyle(color: Colors.white, height: 1.35),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TableroHelpPage())),
+              icon: const Icon(Icons.help_outline),
+              label: const Text('❓ Cómo jugar y qué hay en cada casilla'),
+            ),
+            const SizedBox(height: 10),
+            const Text('Duración', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 6),
+            SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 25, label: Text('Corta')),
+                ButtonSegment(value: 40, label: Text('Media')),
+                ButtonSegment(value: 60, label: Text('Larga')),
+              ],
+              selected: {rounds},
+              onSelectionChanged: (s) => setState(() => rounds = s.first),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text('$rounds turnos por jugador (≈ ${(rounds * 7 / 36).round()} vueltas al tablero).',
+                  style: const TextStyle(color: Colors.black54, fontSize: 12.5)),
+            ),
+            const SizedBox(height: 8),
+            const Text('Jugadores (hasta 4)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            for (var i = 0; i < ps.length; i++)
+              Card(
+                key: ValueKey(ps[i]),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                  child: Row(
+                    children: [
+                      CircleAvatar(backgroundColor: _pc[i], radius: 8),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: ps[i].name,
+                          maxLength: 14,
+                          decoration: const InputDecoration(counterText: '', border: InputBorder.none),
+                          onChanged: (v) => ps[i].name = v,
+                        ),
+                      ),
+                      if (ps[i].bot)
+                        DropdownButton<String>(
+                          value: ps[i].style,
+                          underline: const SizedBox(),
+                          items: [
+                            for (final e in _styles.entries)
+                              DropdownMenuItem(value: e.key, child: Text('🤖 ${e.value}')),
+                          ],
+                          onChanged: (v) => setState(() => ps[i].style = v ?? 'equilibrado'),
+                        )
+                      else
+                        const Text('🧑 Humano'),
+                      Switch(value: ps[i].bot, onChanged: (v) => setState(() => ps[i].bot = v)),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: ps.length > 1 ? () => setState(() => ps.removeAt(i)) : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (ps.length < 4)
+              TextButton.icon(
+                onPressed: () => setState(() => ps.add(_Setup('Jugador ${ps.length + 1}', false, 'equilibrado'))),
+                icon: const Icon(Icons.add),
+                label: const Text('Añadir jugador'),
+              ),
+            const Text('El interruptor cambia entre humano y robot. Los humanos se pasan el celular en su turno.',
+                style: TextStyle(color: Colors.black54, fontSize: 12)),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _start,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('¡A JUGAR!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TableroHelpPage extends StatelessWidget {
+  const TableroHelpPage({super.key});
+
+  static const List<String> _rules = [
+    '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen todos tus gastos. '
+        'Si nadie lo logra, gana quien tenga más patrimonio (todo lo que tienes menos lo que debes) al terminar los turnos.',
+    '🎲 Tu turno|Tira los dos dados, tu ficha avanza y haces lo que diga la casilla donde caes: comprar, pagar, ahorrar, pedir un préstamo…',
+    '🏁 La salida es el fin de mes|Cada vez que pasas por la salida cobras sueldo, rentas y ganancias, y pagas alimentación, arriendo, transporte, '
+        'seguros e intereses. Si no te alcanza, el juego usa tus ahorros… o te endeudas al 10% mensual. ¡Por eso conviene ahorrar!',
+    '💼 Empieza desde cero|No tienes dinero ni empleo. Cae en 💼 Empleo para tener sueldo, en 🛠️ Trabajo extra para ganar dinero rápido, '
+        'o en 💳 Préstamo si quieres empezar un negocio.',
+    '🏠 Propiedades y 🏪 negocios|Si caes en una casilla sin dueño puedes comprarla (al contado o con crédito). '
+        'Si otro jugador cae en tu casilla, te paga. Además te dan ingresos cada mes.',
+    '🧾 Impuestos|Cuando caes en 🧾 declaras tus ingresos. Evadir da menos gasto, pero puedes ser auditado: multa del triple y cárcel.',
+    '🛡️ Seguros|Salud, negocio y legal. Cuestan poco al mes y te salvan de emergencias carísimas.',
+    '🎴 Eventos|Crisis de la bolsa, pandemia, inflación, ciberataques, bonos… Cada uno trae una lección del mundo real.',
+    '🏚️ Quiebra|Si tus deudas son demasiado grandes, quiebras: pierdes todo y no te prestan por un tiempo.',
+    '🏆 Final|Todos reciben un premio y las lecciones que vivieron, gane quien gane.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final seen = <String>{};
+    final legend = <TSq>[];
+    for (final s in tSquares) {
+      final key = s.kind == 'prop' || s.kind == 'biz' ? s.name : s.kind;
+      if (seen.add(key)) legend.add(s);
+    }
+    return Theme(
+      data: _ttheme,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('❓ Cómo jugar')),
+        body: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final t in _rules)
+              Card(
+                child: ListTile(
+                  title: Text(t.split('|').first, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(t.split('|').last),
+                ),
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 12, 4, 6),
+              child: Text('Casillas del tablero', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            ),
+            for (final s in legend)
+              Card(
+                color: _kindColor(s.kind),
+                child: ListTile(
+                  leading: Text(s.emoji, style: const TextStyle(fontSize: 28)),
+                  title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(s.ownable
+                      ? '${s.desc}\nPrecio ${tMoney(s.cost)} · ingreso ≈${tMoney(s.income)}/mes'
+                      : s.desc),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// Partida
+// ======================================================================
+
+class TableroPlayPage extends StatefulWidget {
+  final TGame g;
+  const TableroPlayPage({super.key, required this.g});
+  @override
+  State<TableroPlayPage> createState() => _TableroPlayPageState();
+}
+
+class _TableroPlayPageState extends State<TableroPlayPage> {
+  TGame get g => widget.g;
+  late List<int> vis;
+  bool busy = false;
+  bool handoff = false;
+  int dieA = 0, dieB = 0;
+  final _rnd = Random();
+  int get humans => g.ps.where((p) => !p.bot).length;
+
+  @override
+  void initState() {
+    super.initState();
+    vis = [for (final p in g.ps) p.pos];
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      g.runBots();
+      _syncVis();
+      if (mounted) setState(() => handoff = humans > 1);
+      var off = false;
+      try {
+        final sp = await SharedPreferences.getInstance();
+        off = sp.getBool('tab_intro_off') ?? false;
+      } catch (_) {}
+      if (!mounted || off) return;
+      await _intro();
+    });
+  }
+
+  void _syncVis() {
+    for (var i = 0; i < g.ps.length; i++) {
+      vis[i] = g.ps[i].pos;
+    }
+  }
+
+  Future<void> _intro() async {
+    var never = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('👋 ¡Bienvenido!'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Empiezas sin dinero y sin empleo.\n\n'
+                    '1️⃣ Toca 🎲 para tirar los dados.\n'
+                    '2️⃣ Tu ficha avanza y haces lo que diga la casilla.\n'
+                    '3️⃣ Busca primero 💼 Empleo (está justo después de la salida) o 🛠️ Trabajo extra.\n'
+                    '4️⃣ Cada vez que pasas por 🏁 es fin de mes: cobras y pagas gastos.\n'
+                    '5️⃣ Ahorra, invierte, compra propiedades y negocios para que ganen dinero por ti.\n\n'
+                    'Toca cualquier casilla del tablero para ver qué es. El botón ❓ explica todo.'),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: never,
+                  onChanged: (v) => set(() => never = v ?? false),
+                  title: const Text('No mostrar más'),
+                ),
+              ],
+            ),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('¡Vamos!'))],
+        ),
+      ),
+    );
+    if (never) {
+      try {
+        final sp = await SharedPreferences.getInstance();
+        await sp.setBool('tab_intro_off', true);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _roll() async {
+    if (busy || g.phase != 'roll' || g.me.bot) return;
+    setState(() => busy = true);
+    final idx = g.cur;
+    final p = g.me;
+    final from = p.pos;
+    final lapsBefore = p.laps;
+    Sfx.play('dice');
+    for (var i = 0; i < 6; i++) {
+      setState(() {
+        dieA = _rnd.nextInt(6) + 1;
+        dieB = _rnd.nextInt(6) + 1;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    }
+    g.roll();
+    dieA = g.d1;
+    dieB = g.d2;
+    final steps = g.d1 + g.d2;
+    for (var k = 1; k <= steps; k++) {
+      if (!mounted) return;
+      setState(() => vis[idx] = (from + k) % tBoard);
+      await Future<void>.delayed(const Duration(milliseconds: 110));
+    }
+    if (!mounted) return;
+    setState(() {
+      vis[idx] = p.pos;
+      busy = false;
+    });
+    if (p.laps > lapsBefore) await _showMonth(p);
+    await _decide();
+  }
+
+  Future<void> _showMonth(TPlayer p) async {
+    if (!mounted) return;
+    Sfx.play('coin');
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('🏁 Fin de mes · vuelta ${p.laps}'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final l in p.report) Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(l)),
+              const Divider(),
+              Text('Ingresos pasivos: ${tMoney(p.passive)} · Gastos: ${tMoney(p.expenses)}'),
+              const Text('🏝️ Libertad financiera = ingresos pasivos ≥ gastos (y al menos \$400).',
+                  style: TextStyle(fontSize: 12, color: Colors.black54)),
+            ],
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Entendido'))],
+      ),
+    );
+  }
+
+  Future<void> _decide() async {
+    var guard = 0;
+    while (mounted && g.pending != null && !g.over && !g.me.bot && guard++ < 40) {
+      final pd = g.pending!;
+      final id = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          title: Text(pd.title),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(pd.text),
+                if (pd.lesson != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFFFF4CC), borderRadius: BorderRadius.circular(12)),
+                    child: Text('💡 ${pd.lesson}'),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text('💵 Efectivo: ${tMoney(g.me.cash)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                for (final o in pd.opts)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: o.id == 'end'
+                          ? OutlinedButton(onPressed: () => Navigator.pop(c, 'end'), child: Text(o.label))
+                          : FilledButton(
+                              onPressed: o.enabled ? () => Navigator.pop(c, o.id) : null,
+                              child: Text(o.label, textAlign: TextAlign.center),
+                            ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (id == null || !mounted) break;
+      if (id != 'end') Sfx.play('coin');
+      setState(() => g.choose(id));
+      if (g.pending == null && mounted) {
+        // si la acción terminó la decisión, se muestran los mensajes en el panel central
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _endTurn() async {
+    if (busy || g.phase != 'decide' || g.pending != null) return;
+    g.endTurn();
+    g.runBots();
+    _syncVis();
+    if (g.over) {
+      Sfx.play('win');
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TableroEndPage(g: g)));
+      return;
+    }
+    setState(() => handoff = humans > 1);
+  }
+
+  void _info(int i) {
+    final s = tSquares[i];
+    final o = g.owner[i];
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('${s.emoji} ${s.name}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.desc),
+            if (s.ownable) ...[
+              const SizedBox(height: 8),
+              Text('Precio: ${tMoney(s.cost)}\nIngreso mensual: ≈${tMoney(s.income)}\nSi otro cae aquí paga: ${tMoney(s.landing)}'),
+              const SizedBox(height: 6),
+              Text(o == null ? '🆓 Sin dueño' : '👤 Dueño: ${g.ps[o].name}',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+      ),
+    );
+  }
+
+  void _balance() {
+    final p = g.me;
+    Widget row(String a, String b, {bool bold = false, Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.bold : null))),
+              Text(b, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, color: color)),
+            ],
+          ),
+        );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        builder: (c, sc) => ListView(
+          controller: sc,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('🧾 Balance de ${p.name}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            const Text('ACTIVOS (lo que tienes)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+            row('💵 Efectivo', tMoney(p.cash)),
+            row('🏦 Ahorros', tMoney(p.savings)),
+            for (final s in p.props) row('${tSquares[s].emoji} ${tSquares[s].name}', tMoney(g.propValue(s))),
+            for (final s in p.biz.keys)
+              row('${tSquares[s].emoji} ${tSquares[s].name} (${p.biz[s]} empl.)', tMoney(g.bizValue(p, s))),
+            if (p.stock > 0) row('📈 Acciones', tMoney((p.stock * g.stockPx).round())),
+            if (p.crypto > 0) row('₿ Criptos', tMoney((p.crypto * g.cryptoPx).round())),
+            if (p.goods > 0) row('📦 Mercadería', tMoney(p.goods)),
+            if (p.car) row('🚗 Auto', tMoney(p.carValue)),
+            const SizedBox(height: 8),
+            const Text('PASIVOS (lo que debes)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+            if (p.loans.isEmpty) const Text('Sin deudas 🎉'),
+            for (final l in p.loans)
+              row('💳 ${l.kind} (${(l.rate * 100).toStringAsFixed(1)}% mensual)', tMoney(l.principal)),
+            const Divider(),
+            row('⚖️ PATRIMONIO', tMoney(g.netWorth(p)), bold: true),
+            const SizedBox(height: 10),
+            Text('Ingresos pasivos ≈ ${tMoney(g.passiveNow(p))} / mes\nGastos ≈ ${tMoney(g.expenseNow(p))} / mes',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(g.passiveNow(p) >= max(400, g.expenseNow(p))
+                ? '🏝️ ¡Ya cubres tus gastos con ingresos pasivos!'
+                : 'Meta: que tus ingresos pasivos superen tus gastos.'),
+            const SizedBox(height: 6),
+            Text('🪪 Crédito: ${p.credit} · 💼 ${p.employed ? 'Con empleo' : 'Sin empleo'} · 🎓 Nivel ${p.edu} · 😊 Felicidad ${p.joy}'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(int i, double c) {
+    final s = tSquares[i];
+    final o = g.owner[i];
+    final here = [for (var k = 0; k < g.ps.length; k++) if (vis[k] == i) k];
+    final corner = i == 0 || i == 9 || i == 18 || i == 27;
+    return GestureDetector(
+      onTap: () => _info(i),
+      child: Container(
+        margin: const EdgeInsets.all(0.6),
+        decoration: BoxDecoration(
+          color: _kindColor(s.kind),
+          borderRadius: BorderRadius.circular(corner ? 8 : 4),
+          border: Border.all(color: o == null ? Colors.black26 : _pc[o % 4], width: o == null ? 0.6 : 2.4),
+        ),
+        child: Stack(
+          children: [
+            Center(child: Text(s.emoji, style: TextStyle(fontSize: c * 0.46))),
+            if (s.ownable)
+              Positioned(
+                top: 0,
+                left: 1,
+                child: Text('${(s.cost / 1000).toStringAsFixed(s.cost % 1000 == 0 ? 0 : 1)}k',
+                    style: TextStyle(fontSize: c * 0.22, fontWeight: FontWeight.bold, color: Colors.black54)),
+              ),
+            if (here.isNotEmpty)
+              Positioned(
+                bottom: 1,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final k in here)
+                      Container(
+                        width: c * 0.26,
+                        height: c * 0.26,
+                        margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                        decoration: BoxDecoration(
+                          color: _pc[k % 4],
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.2),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _faces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+  Widget _center(double c) {
+    final p = g.me;
+    final canRoll = g.phase == 'roll' && !p.bot && !busy;
+    final canEnd = g.phase == 'decide' && g.pending == null && !busy;
+    final lines = g.turnLog.length > 4 ? g.turnLog.sublist(g.turnLog.length - 4) : g.turnLog;
+    return Container(
+      margin: EdgeInsets.all(c * 0.15),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('${p.name}${p.jail > 0 ? ' ⛓️' : ''}',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _pc[g.cur % 4])),
+          Text('Turno ${min(g.round, g.rounds)}/${g.rounds}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          const SizedBox(height: 4),
+          if (dieA > 0)
+            Text('${_faces[dieA]} ${_faces[dieB]}', style: const TextStyle(fontSize: 42, height: 1.1)),
+          Expanded(
+            child: SingleChildScrollView(
+              reverse: true,
+              child: Column(
+                children: [
+                  for (final l in lines)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(l, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (canRoll)
+            FilledButton.icon(
+              onPressed: _roll,
+              icon: const Text('🎲', style: TextStyle(fontSize: 20)),
+              label: const Text('Tirar dados', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          if (canEnd)
+            FilledButton(onPressed: _endTurn, child: const Text('✅ Terminar turno', style: TextStyle(fontWeight: FontWeight.w900))),
+          if (g.phase == 'decide' && g.pending != null && !busy)
+            FilledButton(onPressed: _decide, child: const Text('Decidir')),
+        ],
+      ),
+    );
+  }
+
+  Widget _handoffView() => Container(
+        color: const Color(0xFF004D40),
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('📱', style: TextStyle(fontSize: 64)),
+            const SizedBox(height: 12),
+            Text('Pasa el celular a ${g.me.name}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 24),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.teal[900]),
+              onPressed: () => setState(() => handoff = false),
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('¡Estoy listo!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (g.over) return const SizedBox();
+    if (handoff) return Theme(data: _ttheme, child: Scaffold(body: _handoffView()));
+    final p = g.me;
+    Widget chip(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          child: Text(t, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+        );
+    final feed = g.feed.length > 8 ? g.feed.sublist(g.feed.length - 8) : g.feed;
+    return Theme(
+      data: _ttheme,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Camino a la Libertad', style: TextStyle(fontSize: 17)),
+          actions: [
+            IconButton(tooltip: 'Mi balance', icon: const Icon(Icons.receipt_long), onPressed: _balance),
+            IconButton(
+              tooltip: 'Cómo jugar',
+              icon: const Icon(Icons.help_outline),
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TableroHelpPage())),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(8),
+          children: [
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              chip('💵 ${tMoney(p.cash)}'),
+              chip('🏦 ${tMoney(p.savings)}'),
+              chip('💳 ${tMoney(p.debt)}'),
+              chip('⚖️ ${tMoney(g.netWorth(p))}'),
+              chip(p.employed ? '💼 Con empleo' : '💼 Sin empleo'),
+              chip('🪪 ${p.credit}'),
+            ]),
+            const SizedBox(height: 8),
+            LayoutBuilder(builder: (context, box) {
+              final w = box.maxWidth;
+              final c = w / 10;
+              return SizedBox(
+                width: w,
+                height: w,
+                child: Stack(
+                  children: [
+                    Positioned(left: c, top: c, width: c * 8, height: c * 8, child: _center(c)),
+                    for (var i = 0; i < tBoard; i++)
+                      Positioned(
+                        left: _col(i) * c,
+                        top: _row(i) * c,
+                        width: c,
+                        height: c,
+                        child: _cell(i, c),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (var i = 0; i < g.ps.length; i++)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _pc[i % 4], width: i == g.cur ? 3 : 1),
+                  ),
+                  child: Text('${g.ps[i].name}${g.ps[i].bot ? ' 🤖' : ''}: ${tMoney(g.netWorth(g.ps[i]))}',
+                      style: const TextStyle(fontSize: 12.5)),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            const Text('Últimas jugadas', style: TextStyle(fontWeight: FontWeight.bold)),
+            for (final l in feed.reversed)
+              Padding(padding: const EdgeInsets.only(top: 3), child: Text(l, style: const TextStyle(fontSize: 12.5))),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static int _row(int i) {
+    if (i <= 9) return 9;
+    if (i <= 17) return 18 - i;
+    if (i <= 27) return 0;
+    return i - 27;
+  }
+
+  static int _col(int i) {
+    if (i <= 9) return 9 - i;
+    if (i <= 17) return 0;
+    if (i <= 27) return i - 18;
+    return 9;
+  }
+}
+
+// ======================================================================
+// Final
+// ======================================================================
+
+class TableroEndPage extends StatelessWidget {
+  final TGame g;
+  const TableroEndPage({super.key, required this.g});
+
+  @override
+  Widget build(BuildContext context) {
+    final order = g.standings();
+    final awards = g.awards();
+    const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+    return Theme(
+      data: _ttheme,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('🏆 Resultado final'), automaticallyImplyLeading: false),
+        body: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            if (g.freedom != null)
+              Card(
+                color: const Color(0xFFFFF4CC),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('🏝️ ¡${g.ps[g.freedom!].name} logró la LIBERTAD FINANCIERA! Sus ingresos pasivos cubren todos sus gastos.',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            for (var k = 0; k < order.length; k++)
+              Card(
+                child: ListTile(
+                  leading: Text(medals[k], style: const TextStyle(fontSize: 28)),
+                  title: Text('${g.ps[order[k]].name}${g.ps[order[k]].bot ? ' 🤖' : ''}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                      'Efectivo ${tMoney(g.ps[order[k]].cash)} · Inmuebles ${g.ps[order[k]].props.length} · Negocios ${g.ps[order[k]].biz.length} · Deudas ${tMoney(g.ps[order[k]].debt)}'),
+                  trailing: Text(tMoney(g.netWorth(g.ps[order[k]])), style: const TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 12, 4, 6),
+              child: Text('Premios', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            ),
+            for (final a in awards)
+              Card(
+                child: ListTile(
+                  leading: Text(a.emoji, style: const TextStyle(fontSize: 28)),
+                  title: Text('${a.title}: ${g.ps[a.player].name}'),
+                  subtitle: Text(a.why),
+                ),
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 12, 4, 6),
+              child: Text('Lecciones que viviste', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            ),
+            for (final p in g.ps)
+              if (!p.bot && p.lessons.isNotEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        for (final l in p.lessons.toSet()) Text('💡 $l'),
+                      ],
+                    ),
+                  ),
+                ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Padding(padding: EdgeInsets.all(12), child: Text('Volver al menú')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

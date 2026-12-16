@@ -15,6 +15,7 @@ import 'pares/pares_pages.dart';
 import 'billar/billar_pages.dart';
 import 'detective/detective_pages.dart';
 import 'finanzas/finanzas_pages.dart';
+import 'tablero/tablero_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
 import 'room_page.dart';
@@ -224,6 +225,17 @@ class MenuPage extends StatelessWidget {
                     'Resuelve misterios: mansiones, casas tenebrosas, museos y trenes · pistas, sospechosos y deducción'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const DetectiveMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('🎲', style: TextStyle(fontSize: 32)),
+                title: const Text('Camino a la Libertad Financiera'),
+                subtitle: const Text(
+                    'Juego de tablero con dados tipo Monopoly: empiezas sin dinero, consigue empleo, préstamos, propiedades, negocios e inversiones'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TableroMenuPage()),
                 ),
               ),
             ),
