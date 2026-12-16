@@ -192,6 +192,38 @@ void main() {
     check(g.netWorth(g.me) > 0, 'patrimonio positivo');
   }
 
+  // --- Gastos personales, vivienda, auto y gustos
+  {
+    final g = newGame(n: 1, allBots: false, seed: 13);
+    check(g.expenseTotal(g.me) == livingAmt, 'gastos base = ${g.expenseTotal(g.me)}');
+    check(g.expenseItems(g.me).length >= 5, 'gastos detallados');
+    check(g.expenseItems(g.me).any((e) => e.label.startsWith('Arriendo')), 'se paga arriendo');
+    g.me.cash = 60000;
+    g.actions = 2;
+    check(g.buyProp(kind: 'casa', live: true).ok, 'comprar casa para vivir');
+    check(!g.expenseItems(g.me).any((e) => e.label.startsWith('Arriendo')), 'viviendo en casa propia no hay arriendo');
+    check(g.expenseTotal(g.me) < livingAmt, 'vivir en casa propia baja los gastos');
+    check(g.rentIncome(g.me) == 0, 'la casa donde vives no da renta');
+    check(g.toggleLive(0).ok && g.rentIncome(g.me) > 0, 'al rentarla da renta');
+    g.actions = 2;
+    check(g.buyCar().ok && g.me.carValue == carPrice, 'comprar auto');
+    check(g.expenseItems(g.me).any((e) => e.label.startsWith('Auto')), 'el auto genera gastos');
+    check(!g.buyCar().ok, 'solo un auto');
+    g.actions = 2;
+    final w0 = g.me.cash;
+    check(g.buyWant('ropa').ok && g.me.cash == w0 - 150 && g.me.joy >= 4, 'comprar ropa');
+    check(g.netWorth(g.me) > 0, 'patrimonio positivo');
+    g.endTurn();
+    check(g.me.carValue < carPrice, 'el auto pierde valor');
+    g.actions = 2;
+    check(g.sellCar().ok && g.me.carValue == 0, 'vender auto');
+    check(g.sellProp(0).ok && g.me.estates.isEmpty, 'vender casa');
+    // auto financiado
+    final g2 = newGame(n: 1, allBots: false, seed: 14);
+    g2.me.cash = 3000;
+    check(g2.buyCar(finance: true).ok && g2.me.loans.any((l) => l.kind == 'auto'), 'auto financiado');
+  }
+
   // --- Impuestos: evadir tiene riesgo; muchos intentos producen auditorías
   {
     var audited = 0, jailed = 0;

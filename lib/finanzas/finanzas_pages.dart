@@ -1,6 +1,7 @@
 // Pantallas de "Imperio de Negocios": menú, partida, reporte y final.
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../sfx.dart';
 import 'engine.dart';
 
@@ -107,7 +108,14 @@ class _FinanzasMenuPageState extends State<FinanzasMenuPage> {
                 style: TextStyle(color: Colors.white, height: 1.35),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const FinanzasHelpPage())),
+              icon: const Icon(Icons.help_outline),
+              label: const Text('❓ Cómo jugar'),
+            ),
+            const SizedBox(height: 6),
             const Text('Modo de juego', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 6),
             SegmentedButton<bool>(
@@ -207,6 +215,55 @@ class _FinanzasMenuPageState extends State<FinanzasMenuPage> {
   }
 }
 
+class FinanzasHelpPage extends StatelessWidget {
+  const FinanzasHelpPage({super.key});
+
+  static const List<String> _sections = [
+    '🎯 Objetivo|Terminar con el mayor patrimonio (todo lo que tienes menos lo que debes). En el modo cooperativo, '
+        'todos juntos deben llegar a la meta del equipo.',
+    '📅 Cómo avanza|Cada turno es un mes. Tienes 2 acciones por mes. Cuando termines, toca "Terminar el mes": '
+        'se cobran ingresos, se pagan gastos e intereses, y ocurre un evento real (bolsa, pandemia, inflación…).',
+    '💵 Ingresos|Tu sueldo del empleo, el trabajo extra, las ganancias de tus negocios, las rentas de tus propiedades, '
+        'los intereses del banco y las ganancias de tus inversiones.',
+    '🧾 Gastos|Cada mes pagas alimentación, arriendo (si no vives en casa propia), servicios, transporte, ropa y tus seguros. '
+        'Si tienes deudas, también intereses. Los gustos (ropa nueva, cenas, vacaciones) y el auto son decisiones tuyas.',
+    '🏢 Negocios|Abre agencias, tiendas, restaurantes o una fintech y ponles tu nombre. Contrata empleados: rinden más de lo que cuestan. '
+        'Si el negocio va mal, pierdes dinero.',
+    '🏦 Banco|Ahorra con intereses, abre pólizas a plazo fijo (pagan más pero bloquean el dinero) o pide préstamos. '
+        'Las deudas cuestan intereses: págalas a tiempo.',
+    '📈 Inversiones|Bolsa (acciones) y criptomonedas: pueden subir o bajar mucho. Diversificar reduce el riesgo.',
+    '🏠 Vivienda y auto|Compra un departamento o una casa con hipoteca, para vivir (sin arriendo) o para rentar. '
+        'Un auto pierde valor cada mes: es un gasto, no una inversión.',
+    '📦 Comercio|Compra mercadería local (rápido y caro) o impórtala (barato, con aranceles, tarda 2 meses) y véndela.',
+    '🛡️ Seguros|Salud, negocio y legal. Cuestan poco al mes y te salvan en emergencias.',
+    '🧾 Impuestos|Cada 3 meses declaras impuestos. Declarar todo es lo correcto; evadir puede terminar en multa, juicio y cárcel.',
+    '🏚️ Quiebra|Si tus deudas superan lo que puedes pagar, quiebras: pierdes tus bienes, pero puedes empezar de nuevo.',
+    '🏆 Final|Todos reciben premios y lecciones, gane quien gane.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _ftheme,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('❓ Cómo jugar')),
+        body: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final t in _sections)
+              Card(
+                child: ListTile(
+                  title: Text(t.split('|').first, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(t.split('|').last),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class FinanzasGlossaryPage extends StatelessWidget {
   const FinanzasGlossaryPage({super.key});
   @override
@@ -247,15 +304,135 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
   Finanzas get g => widget.g;
   bool handoff = false;
   bool pendingReport = false;
+  bool tutoPending = false;
+  int tuto = -1; // paso del tutorial (-1 = oculto)
+  final _kCash = GlobalKey();
+  final _kActions = GlobalKey();
+  final _kNet = GlobalKey();
+  final _kCredit = GlobalKey();
+  final _kExp = GlobalKey();
+  final _kGrid = GlobalKey();
+  final _kEnd = GlobalKey();
   int get humans => g.ps.where((p) => !p.bot).length;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       g.runBots();
       if (mounted) setState(() => handoff = humans > 1);
+      var off = false;
+      try {
+        final sp = await SharedPreferences.getInstance();
+        off = sp.getBool('fin_tuto_off') ?? false;
+      } catch (_) {}
+      if (!mounted) return;
+      if (off) return;
+      if (handoff) {
+        tutoPending = true;
+      } else {
+        setState(() => tuto = 0);
+      }
     });
+  }
+
+  Future<void> _tutoOff() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool('fin_tuto_off', true);
+    } catch (_) {}
+    if (mounted) setState(() => tuto = -1);
+  }
+
+  late final List<_TStep> _steps = [
+    _TStep(null, '👋 ¡Bienvenido a Imperio de Negocios!',
+        'Empiezas casi de cero y tu meta es hacer crecer tu patrimonio. Te explico cada parte de la pantalla, '
+        'toca "Siguiente".'),
+    _TStep(_kCash, '💵 Efectivo',
+        'Es el dinero que tienes en la mano. Lo usas para pagar todo: negocios, inversiones y gastos. '
+        'Si se acaba y debes pagar, tendrás que vender cosas… o quebrar.'),
+    _TStep(_kActions, '⚡ Acciones',
+        'Cada mes tienes 2 acciones: abrir un negocio, contratar, comprar acciones, pedir un préstamo, trabajar extra… '
+        'Depositar o retirar en el banco y pagar deudas no gastan acciones. Al terminar el mes se recuperan.'),
+    _TStep(_kNet, '⚖️ Patrimonio',
+        'Todo lo que tienes (efectivo, ahorros, negocios, propiedades, auto, inversiones) menos lo que debes. '
+        'Es el número que cuenta para ganar.'),
+    _TStep(_kCredit, '🪪 Puntaje de crédito',
+        'Mide qué tan bien pagas tus deudas (300 a 850). Si pagas a tiempo sube y te prestan más barato; '
+        'si no pagas, baja.'),
+    _TStep(_kExp, '🧾 Gastos fijos',
+        'Cada mes pagas alimentación, arriendo, servicios, transporte, ropa y seguros. Aquí ves cuánto gastas e ingresas '
+        'al mes. Si los gastos son mayores que los ingresos, tu dinero se acaba. El detalle está en 🛍️ Vida y gastos.'),
+    _TStep(_kGrid, '🧩 Tu menú de decisiones',
+        '💼 Trabajo: sueldo y trabajo extra.\n🏢 Negocios: abre, contrata y vende.\n🏦 Banco: ahorros, pólizas y préstamos.\n'
+        '📈 Bolsa y ₿ Cripto: invierte.\n🏠 Inmuebles: casa o departamento, para vivir o rentar.\n📦 Comercio: compra e importa.\n'
+        '🛡️ Seguros: protégete.\n🛍️ Vida y gastos: auto, ropa, gustos.\n🧾 Balance: tus activos y pasivos.\n🏆 Marcador.'),
+    _TStep(_kEnd, '✅ Terminar el mes',
+        'Cuando termines tus acciones, toca aquí. Se cobran ingresos, se pagan gastos e intereses, y ocurre un evento del mundo real '
+        '(crisis, pandemia, inflación…) con una lección. Cada 3 meses se declaran impuestos.'),
+    _TStep(null, '🎯 ¡Listo! Algunos consejos',
+        '• Primero trabaja extra y ahorra un colchón.\n• Abre un negocio barato y contrátale gente.\n'
+        '• Protégete con seguros antes de que llegue una crisis.\n• No gastes más de lo que ganas.\n'
+        'Puedes repetir este tutorial con el botón ❓ de arriba.'),
+  ];
+
+  Widget _tutorial() {
+    final st = _steps[tuto];
+    final size = MediaQuery.of(context).size;
+    Rect? hole;
+    final ctx = st.key?.currentContext;
+    if (ctx != null) {
+      final box = ctx.findRenderObject();
+      if (box is RenderBox && box.hasSize) hole = box.localToGlobal(Offset.zero) & box.size;
+    }
+    final h = hole;
+    final last = tuto == _steps.length - 1;
+    final big = h != null && h.height > size.height * 0.35;
+    final below = h == null || h.center.dy < size.height * 0.5;
+    final bubble = Card(
+      elevation: 8,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(st.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Text(st.text, style: const TextStyle(height: 1.35)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (tuto == 0) TextButton(onPressed: _tutoOff, child: const Text('No mostrar más')),
+                const Spacer(),
+                if (!last) TextButton(onPressed: () => setState(() => tuto = -1), child: const Text('Saltar')),
+                FilledButton(
+                  onPressed: () => setState(() => tuto = last ? -1 : tuto + 1),
+                  child: Text(last ? '¡A jugar!' : 'Siguiente ▶'),
+                ),
+              ],
+            ),
+            Text('${tuto + 1} / ${_steps.length}', style: const TextStyle(color: Colors.black45, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+    return Stack(children: [
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {},
+          child: CustomPaint(painter: _ScrimPainter(h)),
+        ),
+      ),
+      Positioned(
+        left: 14,
+        right: 14,
+        top: h == null ? size.height * 0.22 : (big ? null : (below ? h.bottom + 18 : null)),
+        bottom: h == null ? null : (big ? 14.0 : (below ? null : size.height - h.top + 18)),
+        child: bubble,
+      ),
+    ]);
   }
 
   // ---- utilidades --------------------------------------------------
@@ -519,19 +696,82 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
 
   void _openProp() => _sheet('🏠 Inmuebles', (act) {
         final p = g.me;
-        final v = g.propValue();
+        final dep = g.kindValue('depto');
+        final casa = g.kindValue('casa');
         return [
-          _p('Un departamento te da una renta mensual (aprox. 0,5% de su valor) y su precio puede subir o bajar. '
-              'Para comprarlo pagas 20% de entrada y el resto con una hipoteca.'),
-          _kv('Precio actual', money(v), bold: true),
-          _kv('Entrada (20%)', money((v * 0.2).round())),
-          _kv('Renta mensual aprox.', money((v * 0.005).round())),
-          _kv('Tienes', '${p.props} propiedad(es)'),
+          _p('Una propiedad puede ser para vivir (no pagas arriendo) o para rentar (cobras ~0,5% de su valor cada mes). '
+              'Pagas 20% de entrada y el resto con una hipoteca. Su precio sube y baja.'),
+          _kv('Departamento', money(dep), bold: true),
+          _kv('Casa', money(casa), bold: true),
+          _kv('Tu vivienda hoy',
+              p.estates.any((e) => e.live) ? 'Propia 🏡' : 'Arriendo (${money(g.expenseItems(p)[1].amount)}/mes)'),
+          _h('Comprar (1 acción)'),
           _wrap([
-            _small('Comprar (1 acción)', () => act(g.buyProp())),
-            _small('Vender (1 acción)', p.props > 0 ? () => act(g.sellProp()) : null),
+            _small('🏢 Depto para rentar · entrada ${money((dep * 0.2).round())}', () => act(g.buyProp())),
+            _small('🏢 Depto para vivir', () => act(g.buyProp(live: true))),
+            _small('🏡 Casa para rentar · entrada ${money((casa * 0.2).round())}', () => act(g.buyProp(kind: 'casa'))),
+            _small('🏡 Casa para vivir', () => act(g.buyProp(kind: 'casa', live: true))),
           ]),
+          if (p.estates.isNotEmpty) _h('Tus propiedades'),
+          for (var i = 0; i < p.estates.length; i++)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${p.estates[i].emoji} ${p.estates[i].name} · vale ${money(g.kindValue(p.estates[i].kind))}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(p.estates[i].live
+                      ? 'Vives aquí (sin arriendo ni renta).'
+                      : 'En renta: te da ${money((g.kindValue(p.estates[i].kind) * 0.005).round())}/mes.'),
+                  _wrap([
+                    _small(p.estates[i].live ? 'Rentarla' : 'Mudarme aquí', () => act(g.toggleLive(i))),
+                    _small('Vender (1 acción)', () => act(g.sellProp(i))),
+                  ]),
+                ]),
+              ),
+            ),
           _p('💡 Las tasas de interés altas hacen bajar los precios de las propiedades.'),
+        ];
+      });
+
+  void _openLife() => _sheet('🛍️ Vida y gastos', (act) {
+        final p = g.me;
+        final items = g.expenseItems(p);
+        var interest = 0;
+        for (final l in p.loans) {
+          interest += (l.principal * l.rate).round();
+        }
+        return [
+          _p('Vivir cuesta: cada mes pagas estos gastos sí o sí. Mientras más gastos fijos tengas, más difícil ahorrar.'),
+          _h('🧾 Gastos fijos del mes'),
+          for (final e in items) _kv('${e.emoji} ${e.label}', money(e.amount)),
+          if (interest > 0) _kv('💳 Intereses de tus deudas', money(interest)),
+          const Divider(),
+          _kv('Total al mes', money(g.expenseTotal(p) + interest), bold: true),
+          _p('Los seguros se activan en 🛡️ Seguros. El arriendo desaparece si vives en una propiedad tuya (🏠 Inmuebles).'),
+          _h('🚗 Auto'),
+          _p('Un auto da comodidad, pero pierde valor cada mes (≈2%), y gastas más en combustible y mantenimiento. '
+              'Es un gasto, no una inversión.'),
+          if (p.carValue > 0)
+            _kv('Tu auto vale hoy', money(p.carValue), bold: true)
+          else
+            _kv('Precio de un auto nuevo', money(carPrice), bold: true),
+          _wrap([
+            if (p.carValue == 0) _small('Comprar al contado (1 acción)', () => act(g.buyCar())),
+            if (p.carValue == 0)
+              _small('Financiado · entrada ${money((carPrice * 0.2).round())}', () => act(g.buyCar(finance: true))),
+            if (p.carValue > 0) _small('Vender (1 acción)', () => act(g.sellCar())),
+          ]),
+          _h('🎁 Gustos personales (1 acción cada uno)'),
+          _p('Disfrutar está bien, pero el dinero que gastas en gustos no vuelve. Bienestar acumulado: ${p.joy} 😊'),
+          for (final w in wantDefs)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Text(w.emoji, style: const TextStyle(fontSize: 28)),
+              title: Text('${w.name} · ${money(w.cost)}'),
+              subtitle: Text('${w.desc} (+${w.joy} 😊)'),
+              trailing: TextButton(onPressed: () => act(g.buyWant(w.id)), child: const Text('Comprar')),
+            ),
         ];
       });
 
@@ -587,7 +827,8 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
           _kv('Ahorros', money(p.savings)),
           _kv('Pólizas a plazo', money(g.depositsTotal(p))),
           _kv('Acciones y cripto', money(g.stockValue(p))),
-          _kv('Propiedades', money(p.props * g.propValue())),
+          _kv('Propiedades', money(g.propsValue(p))),
+          _kv('Auto', money(p.carValue)),
           _kv('Negocios (valor de venta)', money(g.bizValue(p))),
           _kv('Mercadería', money(g.goodsValue(p) + g.transitValue(p))),
           const Divider(),
@@ -777,6 +1018,12 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.green[900]),
               onPressed: () {
                 setState(() => handoff = false);
+                if (tutoPending) {
+                  tutoPending = false;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) setState(() => tuto = 0);
+                  });
+                }
                 if (pendingReport) {
                   pendingReport = false;
                   WidgetsBinding.instance.addPostFrameCallback((_) => _showReport());
@@ -794,9 +1041,7 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
   @override
   Widget build(BuildContext context) {
     if (g.over) return const SizedBox();
-    return Theme(
-      data: _ftheme,
-      child: handoff
+    final scaffold = handoff
           ? Scaffold(body: _handoffView())
           : Scaffold(
               appBar: AppBar(
@@ -806,6 +1051,11 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                     tooltip: 'Último reporte',
                     icon: const Icon(Icons.newspaper),
                     onPressed: g.lastEvent == null ? null : _showReport,
+                  ),
+                  IconButton(
+                    tooltip: 'Tutorial',
+                    icon: const Icon(Icons.help_outline),
+                    onPressed: () => setState(() => tuto = 0),
                   ),
                   IconButton(
                     tooltip: 'Glosario',
@@ -830,8 +1080,10 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('💵 ${money(g.me.cash)}',
+                              key: _kCash,
                               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                           Text('${'⚡' * g.actions}${'▫️' * (actionsPerMonth - g.actions)}',
+                              key: _kActions,
                               style: const TextStyle(fontSize: 20)),
                         ],
                       ),
@@ -839,9 +1091,18 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('⚖️ Patrimonio ${money(g.netWorth(g.me))}'),
-                          Text('🪪 ${g.me.credit}'),
+                          Text('⚖️ Patrimonio ${money(g.netWorth(g.me))}', key: _kNet),
+                          Text('🪪 ${g.me.credit}', key: _kCredit),
                         ],
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '🧾 Gastos fijos ≈ ${money(g.projectedExpenses(g.me))}/mes · ingresos ≈ ${money(g.projectedIncome(g.me))}/mes',
+                          key: _kExp,
+                          style: const TextStyle(fontSize: 12.5, color: Colors.black54),
+                        ),
                       ),
                       if (g.me.jail > 0)
                         const Padding(
@@ -865,6 +1126,7 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                   ),
                   Expanded(
                     child: GridView.count(
+                      key: _kGrid,
                       crossAxisCount: 3,
                       childAspectRatio: 1.05,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -878,6 +1140,7 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                         _cat('₿', 'Cripto', 'Muy riesgoso', () => _openStocks('₿ Criptomonedas', ['CRY'],
                             'Las criptomonedas pueden duplicarse o perder casi todo en un mes. Solo invierte lo que puedas perder.')),
                         _cat('🏠', 'Inmuebles', '${g.me.props} propiedad(es)', _openProp),
+                        _cat('🛍️', 'Vida y gastos', 'Auto, ropa, arriendo', _openLife),
                         _cat('📦', 'Comercio', 'Importar y vender', _openTrade),
                         _cat('🛡️', 'Seguros', '${g.me.ins.length}/3 activos', _openIns),
                         _cat('🧾', 'Balance', 'Activos y pasivos', _openBalance),
@@ -893,6 +1156,7 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                       child: SizedBox(
                         width: double.infinity,
                         child: FilledButton(
+                          key: _kEnd,
                           onPressed: _endTurn,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
@@ -906,9 +1170,48 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                   ),
                 ],
               ),
-            ),
+            );
+    return Theme(
+      data: _ftheme,
+      child: Stack(children: [
+        scaffold,
+        if (tuto >= 0 && !handoff) Positioned.fill(child: _tutorial()),
+      ]),
     );
   }
+}
+
+class _TStep {
+  final GlobalKey? key;
+  final String title, text;
+  _TStep(this.key, this.title, this.text);
+}
+
+class _ScrimPainter extends CustomPainter {
+  final Rect? hole;
+  _ScrimPainter(this.hole);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Path()..addRect(Offset.zero & size);
+    final scrim = Paint()..color = const Color(0xCC000000);
+    final h = hole;
+    if (h == null) {
+      canvas.drawPath(full, scrim);
+      return;
+    }
+    final r = RRect.fromRectAndRadius(h.inflate(6), const Radius.circular(14));
+    canvas.drawPath(Path.combine(PathOperation.difference, full, Path()..addRRect(r)), scrim);
+    canvas.drawRRect(
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = Colors.amberAccent);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScrimPainter old) => true;
 }
 
 // ======================================================================

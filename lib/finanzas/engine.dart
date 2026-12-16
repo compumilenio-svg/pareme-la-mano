@@ -77,6 +77,38 @@ const List<StockDef> stockDefs = [
 
 StockDef stockDef(String id) => stockDefs.firstWhere((s) => s.id == id);
 
+class WantDef {
+  final String id, emoji, name, desc;
+  final int cost, joy;
+  const WantDef(this.id, this.emoji, this.name, this.desc, this.cost, this.joy);
+}
+
+const List<WantDef> wantDefs = [
+  WantDef('ropa', '👕', 'Ropa nueva', 'Un estreno para ti. Es un gusto: no vuelve en dinero.', 150, 1),
+  WantDef('cena', '🍽️', 'Salir a cenar', 'Una linda noche fuera. Los pequeños gustos suman.', 60, 1),
+  WantDef('celular', '📱', 'Celular nuevo', 'El último modelo. Pierde valor muy rápido.', 400, 2),
+  WantDef('vacaciones', '✈️', 'Vacaciones', 'Descansar también importa, pero cuesta.', 600, 3),
+];
+
+WantDef wantDef(String id) => wantDefs.firstWhere((w) => w.id == id);
+
+class ExpItem {
+  final String emoji, label;
+  final int amount;
+  const ExpItem(this.emoji, this.label, this.amount);
+}
+
+class Prop {
+  final String kind; // 'depto' | 'casa'
+  bool live; // true: vives ahí (no pagas arriendo ni cobras renta)
+  Loan? loan;
+  Prop(this.kind, {this.live = false, this.loan});
+  String get name => kind == 'casa' ? 'Casa' : 'Departamento';
+  String get emoji => kind == 'casa' ? '🏡' : '🏢';
+}
+
+const int carPrice = 8000;
+
 class GEvent {
   final String id, emoji, title, desc, lesson;
   const GEvent(this.id, this.emoji, this.title, this.desc, this.lesson);
@@ -191,7 +223,10 @@ class Player {
   bool employed = true;
   final List<Biz> biz = [];
   final Map<String, int> hold = {'IDX': 0, 'ALI': 0, 'TEC': 0, 'CRY': 0};
-  int props = 0;
+  final List<Prop> estates = [];
+  int get props => estates.length;
+  int carValue = 0;
+  int joy = 0;
   final List<Deposit> deps = [];
   final List<Loan> loans = [];
   final Set<String> ins = {};
@@ -283,7 +318,37 @@ class Finanzas {
     return v.round();
   }
 
-  int propValue() => (propBase * re).round();
+  int kindValue(String kind) => ((kind == 'casa' ? 25000 : propBase) * re).round();
+  int propValue() => kindValue('depto');
+  int propsValue(Player p) => p.estates.fold<int>(0, (a, e) => a + kindValue(e.kind));
+  int rentIncome(Player p) {
+    var r = 0;
+    for (final e in p.estates) {
+      if (!e.live) r += (kindValue(e.kind) * 0.005).round();
+    }
+    return r;
+  }
+
+  /// Gastos fijos del mes, uno por uno (comida, arriendo, servicios, transporte, ropa y seguros).
+  List<ExpItem> expenseItems(Player p) {
+    int f(int x) => (x * infl).round();
+    final car = p.carValue > 0;
+    final out = <ExpItem>[
+      ExpItem('🍽️', 'Alimentación', f(140)),
+      p.estates.any((e) => e.live)
+          ? const ExpItem('🏡', 'Vivienda propia (sin arriendo)', 0)
+          : ExpItem('🏠', 'Arriendo de tu vivienda', f(170)),
+      ExpItem('💡', 'Servicios (luz, agua, internet)', f(50)),
+      ExpItem(car ? '🚗' : '🚌', car ? 'Auto (combustible y mantenimiento)' : 'Transporte público', f(car ? 80 : 55)),
+      ExpItem('👕', 'Ropa y cuidado personal', f(35)),
+    ];
+    for (final k in p.ins) {
+      out.add(ExpItem('🛡️', insNames[k]!, premiums[k]!));
+    }
+    return out;
+  }
+
+  int expenseTotal(Player p) => expenseItems(p).fold<int>(0, (a, e) => a + e.amount);
   int goodsValue(Player p) => (p.goods * goodsPrice * 0.95).round();
   int bizValue(Player p) {
     var v = 0;
@@ -302,7 +367,8 @@ class Finanzas {
       p.savings +
       depositsTotal(p) +
       stockValue(p) +
-      p.props * propValue() +
+      propsValue(p) +
+      p.carValue +
       bizValue(p) +
       goodsValue(p) +
       transitValue(p);
@@ -321,16 +387,13 @@ class Finanzas {
   int projectedIncome(Player p) {
     var n = projectedNet(p);
     if (p.employed && p.jail == 0) n += salaryAmt;
-    n += (p.props * propValue() * 0.005).round();
+    n += rentIncome(p);
     n += (p.savings * (0.003 + depAdj * 0.5)).round();
     return n;
   }
 
   int projectedExpenses(Player p) {
-    var n = (livingAmt * infl).round();
-    for (final k in p.ins) {
-      n += premiums[k]!;
-    }
+    var n = expenseTotal(p);
     for (final l in p.loans) {
       n += (l.principal * l.rate).round();
     }
@@ -537,33 +600,103 @@ class Finanzas {
     return Res(true, 'Vendiste $qty de ${stockDef(id).name} por $got.');
   }
 
-  Res buyProp() {
+  Res buyProp({String kind = 'depto', bool live = false}) {
     final u = _use();
     if (!u.ok) return u;
-    final price0 = propValue();
+    final price0 = kindValue(kind);
     final down = (price0 * 0.2).round();
     if (me.cash < down) return Res(false, 'Necesitas $down de entrada (20%).');
     if (me.noLoanMonths > 0) return const Res(false, '🚫 Por tu quiebra no te dan hipoteca por ahora.');
     me.cash -= down;
-    me.props++;
-    me.loans.add(Loan(price0 - down, max(0.005, 0.007 + loanAdj * 0.5), 'hipoteca'));
+    final loan = Loan(price0 - down, max(0.005, 0.007 + loanAdj * 0.5), 'hipoteca');
+    me.loans.add(loan);
+    if (live) {
+      for (final e in me.estates) {
+        e.live = false;
+      }
+    }
+    final pr = Prop(kind, live: live, loan: loan);
+    me.estates.add(pr);
     _spend();
-    return Res(true, '🏠 Compraste un departamento ($price0): pagaste $down y el resto es una hipoteca.');
+    return Res(true,
+        '${pr.emoji} Compraste ${kind == 'casa' ? 'una casa' : 'un departamento'} ($price0): pagaste $down y el resto es una hipoteca. '
+        '${live ? 'Vives ahí: ya no pagas arriendo.' : 'Lo rentas y cobras una renta cada mes.'}');
   }
 
-  Res sellProp() {
+  Res sellProp(int i) {
     final u = _use();
     if (!u.ok) return u;
-    if (me.props <= 0) return const Res(false, 'No tienes propiedades.');
-    final got = (propValue() * 0.97).round();
-    final hi = me.loans.indexWhere((l) => l.kind == 'hipoteca');
-    final owe = hi >= 0 ? me.loans[hi].principal : 0;
+    if (i < 0 || i >= me.estates.length) return const Res(false, 'No tienes esa propiedad.');
+    final e = me.estates[i];
+    final got = (kindValue(e.kind) * 0.97).round();
+    final owe = e.loan == null ? 0 : e.loan!.principal;
     if (got < owe) return const Res(false, 'La propiedad vale menos que la hipoteca: no te conviene vender ahora.');
     me.cash += got - owe;
-    if (hi >= 0) me.loans.removeAt(hi);
-    me.props--;
+    if (e.loan != null) me.loans.remove(e.loan);
+    me.estates.removeAt(i);
     _spend();
-    return Res(true, 'Vendiste el departamento por $got (pagaste la hipoteca de $owe).');
+    return Res(true, 'Vendiste ${e.name.toLowerCase()} por $got (pagaste la hipoteca de $owe).');
+  }
+
+  /// Mudarse a una propiedad propia (o volver a rentarla). No gasta acción.
+  Res toggleLive(int i) {
+    if (i < 0 || i >= me.estates.length) return const Res(false, 'No tienes esa propiedad.');
+    final e = me.estates[i];
+    if (e.live) {
+      e.live = false;
+      return const Res(true, 'La rentas: cobrarás renta, pero volverás a pagar arriendo.');
+    }
+    for (final x in me.estates) {
+      x.live = false;
+    }
+    e.live = true;
+    return const Res(true, 'Te mudaste: ya no pagas arriendo (pero no cobras renta de esa propiedad).');
+  }
+
+  Res buyCar({bool finance = false}) {
+    final u = _use();
+    if (!u.ok) return u;
+    if (me.carValue > 0) return const Res(false, 'Ya tienes un auto.');
+    if (finance) {
+      final down = (carPrice * 0.2).round();
+      if (me.noLoanMonths > 0) return const Res(false, '🚫 Por tu quiebra no te financian por ahora.');
+      if (me.cash < down) return Res(false, 'Necesitas $down de entrada (20%).');
+      me.cash -= down;
+      me.loans.add(Loan(carPrice - down, loanRate(me), 'auto'));
+    } else {
+      if (me.cash < carPrice) return Res(false, 'Necesitas $carPrice de efectivo (tienes ${me.cash}).');
+      me.cash -= carPrice;
+    }
+    me.carValue = carPrice;
+    me.joy += 3;
+    _spend();
+    return const Res(true, '🚗 ¡Compraste un auto! Ojo: pierde valor cada mes y gastas más en combustible y mantenimiento.');
+  }
+
+  Res sellCar() {
+    final u = _use();
+    if (!u.ok) return u;
+    if (me.carValue <= 0) return const Res(false, 'No tienes auto.');
+    final got = (me.carValue * 0.9).round();
+    final li = me.loans.indexWhere((l) => l.kind == 'auto');
+    final owe = li >= 0 ? me.loans[li].principal : 0;
+    if (got < owe) return const Res(false, 'Tu auto vale menos de lo que debes: no te conviene venderlo ahora.');
+    me.cash += got - owe;
+    if (li >= 0) me.loans.removeAt(li);
+    me.carValue = 0;
+    _spend();
+    return Res(true, 'Vendiste tu auto por $got (pagaste $owe de deuda).');
+  }
+
+  Res buyWant(String id) {
+    final u = _use();
+    if (!u.ok) return u;
+    final w = wantDef(id);
+    if (me.cash < w.cost) return Res(false, 'Necesitas ${w.cost} de efectivo.');
+    me.cash -= w.cost;
+    me.joy += w.joy;
+    _spend();
+    return Res(true, '${w.emoji} ${w.name}: ¡te lo mereces! Costó ${w.cost} y no vuelve en dinero.');
   }
 
   Res toggleIns(String k) {
@@ -920,7 +1053,7 @@ class Finanzas {
       income += net;
     }
     // Rentas
-    final rent = (p.props * propValue() * 0.005).round();
+    final rent = rentIncome(p);
     p.cash += rent;
     p.taxBase += rent;
     income += rent;
@@ -940,11 +1073,10 @@ class Finanzas {
       }
     }
     // Gastos de vida y seguros
-    var expense = (livingAmt * infl).round();
-    for (final k in p.ins) {
-      expense += premiums[k]!;
-    }
+    var expense = expenseTotal(p);
     p.cash -= expense;
+    // El auto pierde valor cada mes
+    if (p.carValue > 0) p.carValue = (p.carValue * 0.98).round();
     // Intereses de préstamos
     var missed = false;
     for (final l in p.loans) {
@@ -1055,14 +1187,22 @@ class Finanzas {
       p.goods = 0;
       p.goodsCost = 0;
     }, 'venta de mercadería');
+    // auto
+    if (p.cash < 0 && p.carValue > 0) {
+      final li = p.loans.indexWhere((l) => l.kind == 'auto');
+      final owe = li >= 0 ? p.loans[li].principal : 0;
+      p.cash += (p.carValue * 0.85).round() - owe;
+      if (li >= 0) p.loans.removeAt(li);
+      p.carValue = 0;
+      p.report.add('📉 Vendiste tu auto con apuro para pagar deudas.');
+    }
     // propiedades
-    while (p.cash < 0 && p.props > 0) {
-      final hi = p.loans.indexWhere((l) => l.kind == 'hipoteca');
-      final owe = hi >= 0 ? p.loans[hi].principal : 0;
-      p.cash += (propValue() * 0.93).round() - owe;
-      if (hi >= 0) p.loans.removeAt(hi);
-      p.props--;
-      p.report.add('📉 Vendiste un departamento con apuro para pagar deudas.');
+    while (p.cash < 0 && p.estates.isNotEmpty) {
+      final e = p.estates.removeLast();
+      final owe = e.loan == null ? 0 : e.loan!.principal;
+      p.cash += (kindValue(e.kind) * 0.93).round() - owe;
+      if (e.loan != null) p.loans.remove(e.loan);
+      p.report.add('📉 Vendiste ${e.name.toLowerCase()} con apuro para pagar deudas.');
     }
     // negocios
     while (p.cash < 0 && p.biz.isNotEmpty) {
@@ -1074,7 +1214,8 @@ class Finanzas {
     // Quiebra: se pierde todo y se perdonan las deudas
     p.bankrupt++;
     p.biz.clear();
-    p.props = 0;
+    p.estates.clear();
+    p.carValue = 0;
     p.hold.updateAll((k, v) => 0);
     p.goods = 0;
     p.goodsCost = 0;
@@ -1202,9 +1343,11 @@ class Finanzas {
         argmax((p) => p.savings + depositsTotal(p), ok: (p) => p.savings + depositsTotal(p) > 0));
     give('🚀', 'Emprendedor', 'Los negocios más valiosos.', argmax((p) => bizValue(p), ok: (p) => p.biz.isNotEmpty));
     give('📈', 'Inversionista', 'Más dinero en bolsa y propiedades.',
-        argmax((p) => stockValue(p) + p.props * propValue(), ok: (p) => stockValue(p) + p.props > 0));
+        argmax((p) => stockValue(p) + propsValue(p), ok: (p) => stockValue(p) + p.props > 0));
     give('🚢', 'Comerciante', 'Mayor ganancia comprando y vendiendo.',
         argmax((p) => p.tradeProfit, ok: (p) => p.tradeProfit > 0));
+    give('😊', 'Vida plena', 'Disfrutó de la vida sin quebrar.',
+        argmax((p) => p.joy, ok: (p) => p.joy > 0 && netWorth(p) > 0));
     give('🛡️', 'Prevenido', 'Se protegió con seguros.', argmax((p) => p.ins.length, ok: (p) => p.ins.length >= 2));
     give('😇', 'Contribuyente honesto', 'Nunca evadió impuestos y pagó lo justo.',
         argmax((p) => p.taxPaid, ok: (p) => p.evadedEver == 0 && p.taxPaid > 0 && p.jailEver == 0));
