@@ -5,6 +5,7 @@ import '../sfx.dart';
 import 'cases.dart';
 import 'engine.dart';
 import 'model.dart';
+import 'lana_art.dart';
 
 final ThemeData _dtheme = ThemeData(
   useMaterial3: true,
@@ -82,7 +83,7 @@ class _DetectiveMenuPageState extends State<DetectiveMenuPage> {
               ),
               child: Row(
                 children: [
-                  const Text('🐑🔍', style: TextStyle(fontSize: 44)),
+                  const LanaDetective(size: 96),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -158,14 +159,14 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
     if (!mounted) return;
     showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (_) => Theme(data: _dtheme, child: AlertDialog(
         title: Text('${c.emoji} ${c.title}'),
         content: SingleChildScrollView(child: Text(c.intro)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context), child: const Text('¡A investigar!')),
         ],
-      ),
+      )),
     );
   }
 
@@ -185,7 +186,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
     setState(() {});
     showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (_) => Theme(data: _dtheme, child: AlertDialog(
         title: Text('${l.emoji} ${l.name}'),
         content: SingleChildScrollView(
           child: r.got.isEmpty
@@ -204,7 +205,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Seguir')),
         ],
-      ),
+      )),
     );
   }
 
@@ -216,7 +217,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
+      builder: (ctx) => Theme(data: _dtheme, child: StatefulBuilder(
         builder: (ctx, setS) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -283,7 +284,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
             ),
           ),
         ),
-      ),
+      )),
     ).then((_) {
       if (mounted) setState(() {});
     });
@@ -311,7 +312,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
+      builder: (_) => Theme(data: _dtheme, child: AlertDialog(
         title: Text(r.solved
             ? '🎉 ¡Caso resuelto! ${_stars(g.stars)}'
             : (r.failed ? '😿 Caso cerrado' : '🤔 No cuadra')),
@@ -330,7 +331,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
             child: Text(r.solved || r.failed ? 'Volver a los casos' : 'Seguir investigando'),
           ),
         ],
-      ),
+      )),
     );
   }
 
@@ -355,7 +356,7 @@ class _DetectivePlayPageState extends State<DetectivePlayPage> {
             decoration: BoxDecoration(
                 color: const Color(0xFF2B2342), borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
-              const Text('🐑', style: TextStyle(fontSize: 30)),
+              const LanaDetective(size: 52),
               const SizedBox(width: 10),
               Expanded(child: Text(lana, style: const TextStyle(height: 1.3))),
             ]),
