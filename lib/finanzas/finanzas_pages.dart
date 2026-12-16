@@ -2,8 +2,11 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
+import '../game_service.dart';
 import '../sfx.dart';
 import 'engine.dart';
+import 'online.dart';
 
 final ThemeData _ftheme = ThemeData(
   useMaterial3: true,
@@ -50,6 +53,11 @@ class FinanzasMenuPage extends StatefulWidget {
 class _FinanzasMenuPageState extends State<FinanzasMenuPage> {
   bool coop = false;
   int months = 24;
+  int onHumans = 2;
+  int onBots = 0;
+  bool _busyOn = false;
+  final TextEditingController onName = TextEditingController();
+  final TextEditingController onCode = TextEditingController();
   final List<_Setup> ps = [
     _Setup('Jugador 1', false, 'equilibrado'),
     _Setup('Ana', true, 'ahorrador'),
@@ -71,6 +79,143 @@ class _FinanzasMenuPageState extends State<FinanzasMenuPage> {
     final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
     final g = Finanzas(players, length: months, coop: coop, seed: seed);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => FinanzasPlayPage(g: g)));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((sp) {
+      final n = sp.getString('fin_name');
+      if (n != null && mounted && onName.text.isEmpty) onName.text = n;
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    onName.dispose();
+    onCode.dispose();
+    super.dispose();
+  }
+
+  Future<String?> _prepName() async {
+    final n = onName.text.trim();
+    if (n.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Escribe tu nombre para jugar en línea.')));
+      return null;
+    }
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString('fin_name', n);
+    } catch (_) {}
+    return n;
+  }
+
+  Future<void> _create() async {
+    if (_busyOn) return;
+    final n = await _prepName();
+    if (n == null) return;
+    setState(() => _busyOn = true);
+    try {
+      final code = await FinanzasOnline.create(n, onHumans, onBots, coop, months);
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => FinanzasOnlinePage(code: code)));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo crear la sala: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _busyOn = false);
+    }
+  }
+
+  Future<void> _joinRoom() async {
+    if (_busyOn) return;
+    final n = await _prepName();
+    if (n == null) return;
+    final code = cleanCode(onCode.text);
+    if (code.length != 5) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('El código tiene 5 caracteres.')));
+      return;
+    }
+    setState(() => _busyOn = true);
+    try {
+      final err = await FinanzasOnline.join(code, n);
+      if (!mounted) return;
+      if (err != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => FinanzasOnlinePage(code: code)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo unir: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _busyOn = false);
+    }
+  }
+
+  Widget _onlineCard() {
+    final maxBots = (4 - onHumans).clamp(0, 2);
+    if (onBots > maxBots) onBots = maxBots;
+    return Card(
+      color: const Color(0xFFE3F2FD),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('🌐 Jugar en línea (cada uno con su celular)',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 4),
+            const Text('Usa el modo y la duración de arriba. El anfitrión crea la sala y comparte el código.',
+                style: TextStyle(fontSize: 12.5, color: Colors.black54)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: onName,
+              maxLength: 14,
+              decoration: const InputDecoration(labelText: 'Tu nombre', counterText: '', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Text('Personas: '),
+              DropdownButton<int>(
+                value: onHumans,
+                items: [for (final i in [2, 3, 4]) DropdownMenuItem(value: i, child: Text('$i'))],
+                onChanged: (v) => setState(() => onHumans = v ?? 2),
+              ),
+              const SizedBox(width: 16),
+              const Text('Robots: '),
+              DropdownButton<int>(
+                value: onBots,
+                items: [for (var i = 0; i <= maxBots; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+                onChanged: (v) => setState(() => onBots = v ?? 0),
+              ),
+            ]),
+            FilledButton.icon(
+              onPressed: _busyOn ? null : _create,
+              icon: const Icon(Icons.add),
+              label: const Text('Crear sala'),
+            ),
+            const Divider(height: 20),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: onCode,
+                  maxLength: 5,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'Código de sala', counterText: '', border: OutlineInputBorder()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(onPressed: _busyOn ? null : _joinRoom, child: const Text('Unirme')),
+            ]),
+          ],
+        ),
+      ),
+    );
   }
 
   static const _styles = {'ahorrador': 'Ahorrador', 'equilibrado': 'Equilibrado', 'arriesgado': 'Arriesgado'};
@@ -198,7 +343,7 @@ class _FinanzasMenuPageState extends State<FinanzasMenuPage> {
                 icon: const Icon(Icons.add),
                 label: const Text('Añadir jugador'),
               ),
-            const Text('El interruptor cambia entre humano y robot. Los humanos juegan por turnos en el mismo celular.',
+            const Text('El interruptor cambia entre humano y robot. Aquí los humanos se pasan el mismo celular; para usar un celular por persona, juega en línea (abajo).',
                 style: TextStyle(color: Colors.black54, fontSize: 12)),
             const SizedBox(height: 16),
             FilledButton(
@@ -208,6 +353,8 @@ class _FinanzasMenuPageState extends State<FinanzasMenuPage> {
                 child: Text('¡COMENZAR!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               ),
             ),
+            const SizedBox(height: 16),
+            _onlineCard(),
           ],
         ),
       ),
@@ -294,14 +441,24 @@ class FinanzasGlossaryPage extends StatelessWidget {
 // ======================================================================
 
 class FinanzasPlayPage extends StatefulWidget {
-  final Finanzas g;
-  const FinanzasPlayPage({super.key, required this.g});
+  final Finanzas? game;
+  final OnlineCtl? net; // partida en línea (cada uno con su celular)
+  const FinanzasPlayPage({super.key, Finanzas? g, this.net})
+      : game = g,
+        assert(g != null || net != null);
   @override
   State<FinanzasPlayPage> createState() => _FinanzasPlayPageState();
 }
 
 class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
-  Finanzas get g => widget.g;
+  Finanzas get g => widget.net?.g ?? widget.game!;
+  OnlineCtl? get net => widget.net;
+  bool get online => net != null;
+  bool get myTurn => !online || g.cur == net!.mySlot;
+  Player get _mp => online ? g.ps[net!.mySlot] : g.me;
+  bool _sending = false;
+  bool _ended = false;
+  int _reportedMonth = 1;
   bool handoff = false;
   bool pendingReport = false;
   bool tutoPending = false;
@@ -313,13 +470,15 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
   final _kExp = GlobalKey();
   final _kGrid = GlobalKey();
   final _kEnd = GlobalKey();
-  int get humans => g.ps.where((p) => !p.bot).length;
+  int get humans => online ? 1 : g.ps.where((p) => !p.bot).length;
 
   @override
   void initState() {
     super.initState();
+    _reportedMonth = g.month;
+    net?.addListener(_onNet);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      g.runBots();
+      if (!online) g.runBots();
       if (mounted) setState(() => handoff = humans > 1);
       var off = false;
       try {
@@ -328,12 +487,40 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
       } catch (_) {}
       if (!mounted) return;
       if (off) return;
-      if (handoff) {
+      if (handoff || !myTurn) {
         tutoPending = true;
       } else {
         setState(() => tuto = 0);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    net?.removeListener(_onNet);
+    super.dispose();
+  }
+
+  void _onNet() {
+    if (!mounted || _ended) return;
+    if (g.over) {
+      _ended = true;
+      Sfx.play('win');
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => FinanzasEndPage(g: g)),
+      );
+      return;
+    }
+    final newMonth = g.month > _reportedMonth;
+    _reportedMonth = g.month;
+    setState(() {});
+    if (newMonth) WidgetsBinding.instance.addPostFrameCallback((_) => _showReport());
+    if (tutoPending && myTurn && tuto < 0) {
+      tutoPending = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => tuto = 0);
+      });
+    }
   }
 
   Future<void> _tutoOff() async {
@@ -910,11 +1097,24 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
       );
 
   Future<void> _endTurn() async {
-    if (g.over) return;
+    if (g.over || _sending || !myTurn) return;
     if (g.taxMonth && g.me.taxChoice == 0) {
       final honest = await _askTax();
       if (honest == null) return;
       g.setTax(honest);
+    }
+    if (online) {
+      setState(() => _sending = true);
+      final r = await net!.sendMyTurn();
+      if (!mounted) return;
+      setState(() => _sending = false);
+      if (r == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(net!.error ??
+                'No se pudo enviar tu turno (otro jugador se adelantó o no hay conexión). Se recargó la partida.')));
+        net!.error = null;
+      }
+      return;
     }
     final r1 = g.endTurn();
     final r2 = g.runBots();
@@ -941,7 +1141,7 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
   Future<void> _showReport() async {
     final e = g.lastEvent;
     if (e == null || !mounted) return;
-    final p = g.me;
+    final p = _mp;
     final order = List<int>.generate(g.ps.length, (i) => i)
       ..sort((x, y) => g.netWorth(g.ps[y]).compareTo(g.netWorth(g.ps[x])));
     await showDialog<void>(
@@ -1038,9 +1238,75 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
         ),
       );
 
+  Widget _waitingView() {
+    final order = List<int>.generate(g.ps.length, (i) => i)
+      ..sort((x, y) => g.netWorth(g.ps[y]).compareTo(g.netWorth(g.ps[x])));
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Mes ${g.month}/${g.length}', style: const TextStyle(fontSize: 17)),
+        actions: [
+          IconButton(
+            tooltip: 'Último reporte',
+            icon: const Icon(Icons.newspaper),
+            onPressed: g.lastEvent == null ? null : _showReport,
+          ),
+          IconButton(
+            tooltip: 'Glosario',
+            icon: const Icon(Icons.menu_book),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const FinanzasGlossaryPage())),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Center(child: Text('⏳', style: TextStyle(fontSize: 56))),
+          Center(
+            child: Text('Turno de ${g.me.name}',
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(height: 4),
+          const Center(child: Text('Espera: tu celular se actualiza solo cuando te toque.')),
+          const SizedBox(height: 14),
+          const Text('Marcador', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          for (final i in order)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(backgroundColor: _pcolors[i % 4], radius: 8),
+                title: Text('${g.ps[i].name}${g.ps[i].bot ? ' 🤖' : ''}${i == net!.mySlot ? ' (tú)' : ''}'),
+                trailing: Text(money(g.netWorth(g.ps[i])), style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          const SizedBox(height: 8),
+          if (net!.isHost && !g.me.bot)
+            OutlinedButton.icon(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('¿Saltar el turno?'),
+                    content: Text('${g.me.name} no hará acciones este mes. Úsalo solo si no responde.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+                      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Saltar')),
+                    ],
+                  ),
+                );
+                if (ok == true) await net!.skipTurn();
+              },
+              icon: const Icon(Icons.skip_next),
+              label: const Text('Saltar su turno (anfitrión)'),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (g.over) return const SizedBox();
+    if (online && !myTurn) return Theme(data: _ftheme, child: _waitingView());
     final scaffold = handoff
           ? Scaffold(body: _handoffView())
           : Scaffold(
@@ -1157,11 +1423,13 @@ class _FinanzasPlayPageState extends State<FinanzasPlayPage> {
                         width: double.infinity,
                         child: FilledButton(
                           key: _kEnd,
-                          onPressed: _endTurn,
+                          onPressed: _sending ? null : _endTurn,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text(
-                                humans > 1 ? '✅ Terminar mi turno' : '✅ Terminar el mes',
+                                _sending
+                                    ? 'Enviando…'
+                                    : (online || humans > 1 ? '✅ Terminar mi turno' : '✅ Terminar el mes'),
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
                           ),
                         ),
@@ -1341,6 +1609,127 @@ class FinanzasEndPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+// ======================================================================
+// En línea: sala de espera y partida
+// ======================================================================
+
+class FinanzasOnlinePage extends StatefulWidget {
+  final String code;
+  const FinanzasOnlinePage({super.key, required this.code});
+  @override
+  State<FinanzasOnlinePage> createState() => _FinanzasOnlinePageState();
+}
+
+class _FinanzasOnlinePageState extends State<FinanzasOnlinePage> {
+  late final OnlineCtl ctl = OnlineCtl(widget.code);
+
+  @override
+  void initState() {
+    super.initState();
+    ctl.start();
+  }
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    super.dispose();
+  }
+
+  Widget _lobby() {
+    final hs = ctl.humans;
+    final full = hs.length == ctl.size;
+    final bots = (ctl.room?['bots'] as num?)?.toInt() ?? 0;
+    return Scaffold(
+      appBar: AppBar(title: const Text('🌐 Sala en línea')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Center(child: Text('Código de la sala', style: TextStyle(color: Colors.black54))),
+          Center(
+            child: InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: widget.code));
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(const SnackBar(content: Text('Código copiado')));
+              },
+              child: Text(widget.code,
+                  style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900, letterSpacing: 6)),
+            ),
+          ),
+          const Center(child: Text('Compártelo (toca para copiar). Los demás eligen "Unirme" y lo escriben.')),
+          const SizedBox(height: 14),
+          Text('Jugadores ${hs.length}/${ctl.size}${bots > 0 ? ' + $bots robot(s)' : ''}',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          for (var i = 0; i < hs.length; i++)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(backgroundColor: _pcolors[i % 4], radius: 8),
+                title: Text('${hs[i]['name']}${hs[i]['uid'] == svc.uid ? ' (tú)' : ''}'),
+                trailing: i == 0 ? const Text('👑 anfitrión') : null,
+              ),
+            ),
+          const SizedBox(height: 10),
+          if (ctl.isHost)
+            FilledButton(
+              onPressed: full
+                  ? () async {
+                      try {
+                        await FinanzasOnline.start(widget.code);
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text('No se pudo comenzar: $e')));
+                        }
+                      }
+                    }
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(full ? '¡COMENZAR!' : 'Esperando jugadores…',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              ),
+            )
+          else
+            const Center(child: Text('⏳ Esperando que el anfitrión comience…')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _ftheme,
+      child: AnimatedBuilder(
+        animation: ctl,
+        builder: (context, _) {
+          if (ctl.room == null) {
+            return Scaffold(
+              appBar: AppBar(title: const Text('🌐 Sala en línea')),
+              body: Center(child: ctl.error != null ? Text(ctl.error!) : const CircularProgressIndicator()),
+            );
+          }
+          if (ctl.mySlot < 0) {
+            return Scaffold(
+              appBar: AppBar(title: const Text('🌐 Sala en línea')),
+              body: const Center(child: Text('No eres parte de esta sala.')),
+            );
+          }
+          if (ctl.status == 'lobby') return _lobby();
+          if (ctl.g == null) {
+            return Scaffold(
+              appBar: AppBar(title: const Text('🌐 Sala en línea')),
+              body: Center(child: ctl.error != null ? Text(ctl.error!) : const CircularProgressIndicator()),
+            );
+          }
+          return FinanzasPlayPage(key: const ValueKey('play'), net: ctl);
+        },
       ),
     );
   }

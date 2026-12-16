@@ -429,6 +429,83 @@ class Finanzas {
   }
 
   // ------------------------------------------------------------------
+  // Registro de acciones (para jugar en línea: todos repiten lo mismo)
+  // ------------------------------------------------------------------
+
+  /// Acciones exitosas del jugador actual, como texto. Los robots no se registran.
+  final List<String> journal = [];
+  bool _botActing = false;
+
+  void _rec(String r) {
+    if (!_botActing) journal.add(r);
+  }
+
+  /// Repite una acción registrada (la hace el jugador actual).
+  Res apply(String r) {
+    final a = r.split('|');
+    int n(int i) => int.tryParse(a.length > i ? a[i] : '') ?? 0;
+    String t(int i) => a.length > i ? a[i] : '';
+    switch (a[0]) {
+      case 'gig':
+        return takeGig();
+      case 'quit':
+        return quitJob();
+      case 'job':
+        return findJob();
+      case 'biz':
+        return buyBiz(t(1), name: t(2));
+      case 'hire':
+        return hire(n(1));
+      case 'fire':
+        return fire(n(1));
+      case 'sbiz':
+        return sellBiz(n(1));
+      case 'dep':
+        return deposit(n(1));
+      case 'wd':
+        return withdraw(n(1));
+      case 'term':
+        return openTerm(n(1));
+      case 'brk':
+        return breakTerm(n(1));
+      case 'loan':
+        return borrow(n(1));
+      case 'repay':
+        return repay(n(1), n(2));
+      case 'bs':
+        return buyStock(t(1), n(2));
+      case 'ss':
+        return sellStock(t(1), n(2));
+      case 'prop':
+        return buyProp(kind: t(1), live: n(2) == 1);
+      case 'sprop':
+        return sellProp(n(1));
+      case 'live':
+        return toggleLive(n(1));
+      case 'car':
+        return buyCar(finance: n(1) == 1);
+      case 'scar':
+        return sellCar();
+      case 'want':
+        return buyWant(t(1));
+      case 'ins':
+        return toggleIns(t(1));
+      case 'bg':
+        return buyGoods(n(1));
+      case 'ig':
+        return importGoods(n(1));
+      case 'sg':
+        return sellGoods(n(1));
+      case 'give':
+        return giveTo(n(1), n(2));
+      case 'tax':
+        return setTax(n(1) == 1);
+      default:
+        return const Res(false, 'Acción desconocida.');
+    }
+  }
+
+  // ------------------------------------------------------------------
   // Acciones del jugador
   // ------------------------------------------------------------------
 
@@ -451,12 +528,14 @@ class Finanzas {
     me.gigDone = true;
     me.gigs++;
     _spend();
+    _rec('gig');
     return Res(true, '🛠️ Vendiste servicios por tu cuenta y ganaste $pay.');
   }
 
   Res quitJob() {
     if (!me.employed) return const Res(false, 'Ya no tienes empleo.');
     me.employed = false;
+    _rec('quit');
     return const Res(true, 'Renunciaste al empleo: pierdes el sueldo pero tus negocios rinden más.');
   }
 
@@ -466,6 +545,7 @@ class Finanzas {
     if (me.employed) return const Res(false, 'Ya tienes empleo.');
     me.employed = true;
     _spend();
+    _rec('job');
     return const Res(true, '💼 Conseguiste empleo: recibirás un sueldo cada mes.');
   }
 
@@ -481,6 +561,7 @@ class Finanzas {
     me.cash -= t.cost;
     me.biz.add(Biz(typeId, nm));
     _spend();
+    _rec('biz|$typeId|${nm.replaceAll('|', ' ')}');
     return Res(true, '${t.emoji} ¡Abriste tu negocio "$nm"!');
   }
 
@@ -491,6 +572,7 @@ class Finanzas {
     if (b.staff >= b.t.cap) return const Res(false, 'Ya no caben más empleados.');
     b.staff++;
     _spend();
+    _rec('hire|$i');
     return Res(true, '🧑‍💼 Contrataste a un empleado (cuesta $wageAmt al mes).');
   }
 
@@ -503,6 +585,7 @@ class Finanzas {
     me.cash -= wageAmt;
     b.staff--;
     _spend();
+    _rec('fire|$i');
     return Res(true, 'Despediste a un empleado y pagaste su indemnización ($wageAmt).');
   }
 
@@ -514,6 +597,7 @@ class Finanzas {
     me.cash += v;
     me.biz.removeAt(i);
     _spend();
+    _rec('sbiz|$i');
     return Res(true, 'Vendiste "${b.name}" por $v.');
   }
 
@@ -523,6 +607,7 @@ class Finanzas {
     if (n <= 0 || me.cash < n) return const Res(false, 'No tienes tanto efectivo.');
     me.cash -= n;
     me.savings += n;
+    _rec('dep|$n');
     return Res(true, '🏦 Depositaste $n en tu cuenta de ahorros.');
   }
 
@@ -531,6 +616,7 @@ class Finanzas {
     if (n <= 0 || me.savings < n) return const Res(false, 'No tienes tanto en ahorros.');
     me.savings -= n;
     me.cash += n;
+    _rec('wd|$n');
     return Res(true, 'Retiraste $n de tus ahorros.');
   }
 
@@ -541,6 +627,7 @@ class Finanzas {
     me.cash -= n;
     me.deps.add(Deposit(n, 6, termRate()));
     _spend();
+    _rec('term|$n');
     return Res(true, '📜 Abriste una póliza a plazo fijo de $n por 6 meses al ${(termRate() * 100).toStringAsFixed(2)}% mensual.');
   }
 
@@ -549,6 +636,7 @@ class Finanzas {
     final fee = (d.amount * 0.02).round();
     me.cash += d.amount - fee;
     me.deps.removeAt(i);
+    _rec('brk|$i');
     return Res(true, 'Rompiste la póliza antes de tiempo: perdiste los intereses y pagaste $fee de multa.');
   }
 
@@ -563,6 +651,7 @@ class Finanzas {
     me.cash += n;
     me.loans.add(Loan(n, r, 'banco'));
     _spend();
+    _rec('loan|$n');
     return Res(true, '💳 Pediste $n al ${(r * 100).toStringAsFixed(2)}% mensual. ¡Tendrás que devolverlo!');
   }
 
@@ -574,6 +663,7 @@ class Finanzas {
     me.cash -= x;
     l.principal -= x;
     if (l.principal <= 0) me.loans.removeAt(i);
+    _rec('repay|$i|$n');
     return Res(true, 'Pagaste $x de tu deuda.');
   }
 
@@ -586,6 +676,7 @@ class Finanzas {
     me.cash -= cost;
     me.hold[id] = me.hold[id]! + qty;
     _spend();
+    _rec('bs|$id|$qty');
     return Res(true, 'Compraste $qty de ${stockDef(id).name} por $cost.');
   }
 
@@ -597,6 +688,7 @@ class Finanzas {
     me.cash += got;
     me.hold[id] = me.hold[id]! - qty;
     _spend();
+    _rec('ss|$id|$qty');
     return Res(true, 'Vendiste $qty de ${stockDef(id).name} por $got.');
   }
 
@@ -618,6 +710,7 @@ class Finanzas {
     final pr = Prop(kind, live: live, loan: loan);
     me.estates.add(pr);
     _spend();
+    _rec('prop|$kind|${live ? 1 : 0}');
     return Res(true,
         '${pr.emoji} Compraste ${kind == 'casa' ? 'una casa' : 'un departamento'} ($price0): pagaste $down y el resto es una hipoteca. '
         '${live ? 'Vives ahí: ya no pagas arriendo.' : 'Lo rentas y cobras una renta cada mes.'}');
@@ -635,6 +728,7 @@ class Finanzas {
     if (e.loan != null) me.loans.remove(e.loan);
     me.estates.removeAt(i);
     _spend();
+    _rec('sprop|$i');
     return Res(true, 'Vendiste ${e.name.toLowerCase()} por $got (pagaste la hipoteca de $owe).');
   }
 
@@ -644,12 +738,14 @@ class Finanzas {
     final e = me.estates[i];
     if (e.live) {
       e.live = false;
+      _rec('live|$i');
       return const Res(true, 'La rentas: cobrarás renta, pero volverás a pagar arriendo.');
     }
     for (final x in me.estates) {
       x.live = false;
     }
     e.live = true;
+    _rec('live|$i');
     return const Res(true, 'Te mudaste: ya no pagas arriendo (pero no cobras renta de esa propiedad).');
   }
 
@@ -670,6 +766,7 @@ class Finanzas {
     me.carValue = carPrice;
     me.joy += 3;
     _spend();
+    _rec('car|${finance ? 1 : 0}');
     return const Res(true, '🚗 ¡Compraste un auto! Ojo: pierde valor cada mes y gastas más en combustible y mantenimiento.');
   }
 
@@ -685,6 +782,7 @@ class Finanzas {
     if (li >= 0) me.loans.removeAt(li);
     me.carValue = 0;
     _spend();
+    _rec('scar');
     return Res(true, 'Vendiste tu auto por $got (pagaste $owe de deuda).');
   }
 
@@ -696,6 +794,7 @@ class Finanzas {
     me.cash -= w.cost;
     me.joy += w.joy;
     _spend();
+    _rec('want|$id');
     return Res(true, '${w.emoji} ${w.name}: ¡te lo mereces! Costó ${w.cost} y no vuelve en dinero.');
   }
 
@@ -703,9 +802,11 @@ class Finanzas {
     if (over) return const Res(false, 'El juego terminó.');
     if (me.ins.contains(k)) {
       me.ins.remove(k);
+      _rec('ins|$k');
       return Res(true, 'Cancelaste: ${insNames[k]}.');
     }
     me.ins.add(k);
+    _rec('ins|$k');
     return Res(true, 'Contrataste: ${insNames[k]} (${premiums[k]} al mes).');
   }
 
@@ -724,6 +825,7 @@ class Finanzas {
     me.goods += qty;
     me.goodsCost += cost;
     _spend();
+    _rec('bg|$qty');
     return Res(true, '📦 Compraste $qty unidades a un mayorista local por $cost.');
   }
 
@@ -736,6 +838,7 @@ class Finanzas {
     me.cash -= cost;
     me.transit.add(Transit(qty, 2, cost));
     _spend();
+    _rec('ig|$qty');
     return Res(true, '🚢 Importaste $qty unidades por $cost (con aranceles). Llegan en 2 meses.');
   }
 
@@ -752,6 +855,7 @@ class Finanzas {
     me.taxBase += max(0, got - basis);
     _spend();
     final d = got - basis;
+    _rec('sg|$qty');
     return Res(true, 'Vendiste $qty unidades por $got (${d >= 0 ? 'ganancia' : 'pérdida'} de ${d.abs()}).');
   }
 
@@ -761,6 +865,7 @@ class Finanzas {
     if (n <= 0 || me.cash < n) return const Res(false, 'No tienes tanto efectivo.');
     me.cash -= n;
     ps[j].cash += n;
+    _rec('give|$j|$n');
     return Res(true, '🤝 Le diste $n a ${ps[j].name}.');
   }
 
@@ -768,6 +873,7 @@ class Finanzas {
 
   Res setTax(bool honest) {
     me.taxChoice = honest ? 1 : 2;
+    _rec('tax|${honest ? 1 : 0}');
     return Res(true, honest ? 'Declararás todo lo que ganaste.' : '⚠️ Declararás solo la mitad. Si te auditan, será peor.');
   }
 
@@ -1237,6 +1343,15 @@ class Finanzas {
   // ------------------------------------------------------------------
 
   void _botTurn(Player p) {
+    _botActing = true;
+    try {
+      _botTurnInner(p);
+    } finally {
+      _botActing = false;
+    }
+  }
+
+  void _botTurnInner(Player p) {
     if (p.jail > 0) return;
     final reserve = p.style == 'ahorrador' ? 1200 : (p.style == 'arriesgado' ? 400 : 700);
     void ok(Res r) {}

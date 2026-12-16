@@ -268,6 +268,47 @@ void main() {
     check(g.teamGoal == 42000, 'meta del equipo');
   }
 
+  // --- En línea: repetir turnos registrados da exactamente el mismo resultado
+  {
+    Finanzas mk() => Finanzas([
+          Player('A'),
+          Player('B'),
+          Player('Ana', bot: true, style: 'ahorrador'),
+        ], length: 12, seed: 77);
+    final a = mk();
+    final log = <List<String>>[]; // por turno: [slot, acciones...]
+    var guard = 0;
+    while (!a.over && guard++ < 200) {
+      a.runBots();
+      if (a.over) break;
+      final slot = a.cur;
+      a.journal.clear();
+      a.takeGig();
+      if (slot == 0) a.buyBiz('servicios', name: 'Mi|Negocio');
+      a.deposit(100);
+      log.add(['$slot', ...a.journal]);
+      a.journal.clear();
+      a.endTurn();
+    }
+    final b = mk();
+    b.runBots();
+    for (final t in log) {
+      check(b.cur == int.parse(t[0]), 'replay: turno del jugador correcto');
+      for (final act in t.skip(1)) {
+        b.apply(act);
+      }
+      b.journal.clear();
+      b.endTurn();
+      b.runBots();
+    }
+    check(a.over && b.over, 'replay: ambos terminan');
+    for (var i = 0; i < 3; i++) {
+      check(a.netWorth(a.ps[i]) == b.netWorth(b.ps[i]), 'replay: patrimonio igual jugador $i');
+      check(a.ps[i].cash == b.ps[i].cash, 'replay: efectivo igual jugador $i');
+    }
+    check(log.any((t) => t.skip(1).isNotEmpty), 'replay: se registraron acciones');
+  }
+
   if (fails == 0) {
     stdout.writeln('Finanzas: todas las pruebas pasaron.');
   } else {
