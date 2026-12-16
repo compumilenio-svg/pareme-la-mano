@@ -357,6 +357,24 @@ void main() {
     g.move('a');
     check(g.ps[0].cash == cs + (tSalary - (tSalary * tIess).round()), 'sueldo \$470 menos IESS (${g.ps[0].cash - cs})');
 
+    // Despido / Quiebra según el rol
+    g = fresh();
+    giveTo(g, 1, 6);
+    g.ps[0].pos = 19;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    g.move('a');
+    check(!g.ps[0].employed && g.pending != null && g.pending!.kind == 'crisis', 'el empleado es despedido');
+    g.choose('end');
+    g.cur = 1;
+    g.ps[1].pos = 19;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
+    check(g.ps[1].biz.isEmpty && !g.owner.containsKey(6) && g.pending != null && g.pending!.kind == 'crisis', 'el negocio del emprendedor quiebra');
+    g.choose('end');
+
     // Contador tributario: reduce el impuesto a la mitad
     g = fresh();
     g.ps[0].taxBase = 2000;

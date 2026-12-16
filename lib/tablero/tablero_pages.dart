@@ -15,7 +15,7 @@ const List<String> _tokens = ['🚗', '🎩', '🐶', '🚀', '⛵', '👑', '�
 const List<String> _short = [
   'Salida', 'Empleo', 'Súper', 'Cuartos', 'Evento', 'Banco', 'Tienda', 'Estudio', 'Préstamo',
   'Cárcel', 'Salud', 'Casita', 'Bolsa', 'Extra', 'Encebol.', 'Evento', 'Ropa', 'Seguros',
-  'Descanso', 'Terreno', 'Importad.', 'Evento', 'Online', 'Cripto', 'Concesion.', 'Oficinas',
+  'Descanso', 'Terreno', 'Importad.', 'Despido', 'Online', 'Cripto', 'Concesion.', 'Oficinas',
   'Mercado', '¡Cárcel!', 'Evento', 'Marketing', 'Cabaña', 'SRI', 'Cafetería', 'Mall',
   'Evento', 'Póliza',
 ];
@@ -50,6 +50,8 @@ Color _kindColor(String k) {
       return const Color(0xFFC5E1A5);
     case 'mall':
       return const Color(0xFFB39DDB);
+    case 'crisis':
+      return const Color(0xFFEF5350);
     case 'tax':
       return const Color(0xFFCFD8DC);
     case 'jail':

@@ -44,6 +44,7 @@ const Map<String, List<String>> tRoleNotes = {
   'start': ['Tu sueldo llega aquí cada mes.', 'Aquí se liquidan las ganancias de tus negocios.'],
   'job': ['Pides un ascenso: tu sueldo sube \$40 (hasta 3 veces).', 'Si tu negocio no despega, puedes emplearte.'],
   'mall': ['Con tu sueldo fijo el banco financia casa y auto con 20% de entrada.', 'Con tus negocios tienes ingresos para pagar cuotas, pero cuida tu flujo de caja.'],
+  'crisis': ['Te despiden: pierdes tu empleo y tu sueldo hasta conseguir otro.', 'Uno de tus negocios quiebra: lo pierdes (con seguro del negocio recuperas más).'],
   'jail': ['Te detienen por una infracción grave o un juicio de alimentos: multa y pierdes 2 turnos.', 'Te detienen por evasión al SRI o por no afiliar al IESS: multa o fianza.'],
   'gig': ['Horas extra: +\$220.', 'Cliente freelance: +\$300.'],
   'bank': ['Ahorra una parte de tu sueldo cada mes.', 'Guarda un colchón para los meses malos del negocio.'],
@@ -88,7 +89,7 @@ const List<TSq> tSquares = [
   TSq('rest', '🏖️', 'Descanso / Fondo común', 'Vacaciones. Además cobras el fondo común: lo que se juntó de impuestos y multas de todos.'),
   TSq('prop', '🌳', 'Terreno', 'Un terreno: renta poco, pero su precio sube con el tiempo.', cost: 1500, income: 30, landing: 100),
   TSq('import', '🚢', 'Importadora', 'Compra mercadería barata en el exterior para venderla luego en el Mercado.'),
-  TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
+  TSq('crisis', '📭', 'Despido / Quiebra', 'Una dura lección: si eres empleado te despiden y pierdes tu trabajo; si tienes un negocio, quiebra y lo pierdes. Un seguro del negocio ayuda a recuperar algo.'),
   TSq('biz', '🛒', 'Tienda en línea', 'Vendes por internet. Cuidado con los ciberataques.', cost: 1600, income: 110, landing: 80),
   TSq('crypto', '₿', 'Criptomonedas', 'Muy riesgosas. Al caer, el dado de mercado puede darte +50% o -40% en el precio.'),
   TSq('car', '🚗', 'Concesionario', 'Compra un auto usado (\$6.000) o nuevo (\$18.000). Da estatus, pero pierde valor y cuesta mantenerlo cada mes.'),
@@ -905,6 +906,9 @@ class TGame {
       case 'mall':
         _mallPending(p, carsOnly: false);
         break;
+      case 'crisis':
+        _crisis(p);
+        break;
       case 'event':
         _drawEvent(p);
         break;
@@ -994,6 +998,50 @@ class TGame {
             TOpt('end', '⏳ Cumplir la detención (multa ${tMoney(fine)})'),
           ],
           lesson: 'Cumplir con el SRI y el IESS cuesta menos que una clausura: sin facturas y sin afiliar empleados, el negocio se detiene.');
+    }
+  }
+
+  /// Casilla "Despido / Quiebra": una dura lección según el rol.
+  void _crisis(TPlayer p) {
+    if (p.employed) {
+      p.employed = false;
+      p.bonusSalary = 0;
+      _say('📭 ¡${p.name} es despedido! Pierde su empleo y su sueldo.');
+      p.lessons.add('Te despidieron: sin ahorro ni otra fuente de ingreso, un solo golpe te deja sin nada. Ten un fondo de emergencia.');
+      pending = TPending('crisis', '📭 ¡Despido!',
+          'La empresa recorta personal y te quedas SIN EMPLEO.\n\nYa no cobras sueldo: tendrás que volver a la casilla 💼 Empleo para conseguir otro, o abrir un negocio.',
+          [const TOpt('end', 'Entendido')],
+          lesson: 'Depender de un solo ingreso es riesgoso. Un fondo de emergencia de varios meses y otras fuentes de ingreso te dan tiempo para reaccionar.');
+    } else if (p.biz.isNotEmpty) {
+      final keys = p.biz.keys.toList()..sort();
+      final sq = keys[rng.nextInt(keys.length)];
+      final t = tSquares[sq];
+      final insured = p.ins.contains('negocio');
+      var back = (bizValue(p, sq) * (insured ? 0.6 : 0.2)).round();
+      for (final l in p.loans.where((l) => l.sq == sq).toList()) {
+        p.loans.remove(l); // el banco se queda con lo que garantizaba la deuda
+        back = 0;
+      }
+      p.cash += back;
+      owner.remove(sq);
+      p.biz.remove(sq);
+      level.remove(sq);
+      ads.remove(sq);
+      mortgaged.remove(sq);
+      p.credit = max(300, p.credit - 30);
+      _say('📭 ¡${t.emoji} ${t.name} de ${p.name} quiebra! Lo pierde${back > 0 ? ' y recupera ${tMoney(back)}' : ''}.');
+      p.lessons.add('Tu negocio quebró. Un seguro del negocio, ahorro de reserva y no endeudarte de más evitan perderlo todo.');
+      pending = TPending('crisis', '📭 ¡Quiebra!',
+          '${t.emoji} ${t.name} quiebra: las ventas no alcanzaron para pagar los gastos.\n\n'
+          '${back > 0 ? '${insured ? '🛡️ Tu seguro del negocio te devuelve' : 'Por la liquidación recuperas solo'} ${tMoney(back)}.' : 'No recuperas nada.'} Pierdes el negocio, sus empleados y algo de crédito.',
+          [const TOpt('end', 'Entendido')],
+          lesson: 'Muchos negocios quiebran en sus primeros años. Un seguro, un colchón de ahorro y cuidar las deudas marcan la diferencia.');
+    } else {
+      _say('📭 ${p.name} cae en Despido / Quiebra, pero no tiene empleo ni negocio: se salva… ¡esta vez!');
+      pending = TPending('crisis', '📭 Despido / Quiebra',
+          'No tienes empleo ni negocio, así que no puedes perderlos. ¡Pero imagina el golpe si los tuvieras y no tuvieras ahorros!',
+          [const TOpt('end', 'Seguir')],
+          lesson: 'Tener varias fuentes de ingreso y ahorro te protege cuando algo sale mal.');
     }
   }
 
@@ -1815,6 +1863,9 @@ class TGame {
         break;
       case 'tax':
         v = p.taxBase > 0 ? -15 : 0;
+        break;
+      case 'crisis':
+        v = (p.employed || p.biz.isNotEmpty) ? -25 : 0;
         break;
       case 'mall':
       case 'car':
