@@ -43,6 +43,28 @@ void main() {
   check(vMoney(1234567) == '\$1.234.567', 'formato de dinero');
   check(vMoney(-755) == '-\$755', 'dinero negativo');
 
+  // --- Empezar a otra edad
+  final ga = VGame(11, const [VSetup('Luis', '😎', age: 35, edu: 2)]);
+  final pa = ga.me;
+  check(pa.age == 35 && pa.startAge == 35 && pa.edu == 2, 'empieza a los 35 con estudios');
+  check(pa.level >= 2, 'a los 35 ya tiene carrera: nivel ${pa.level}');
+  check(pa.savings > 500, 'a los 35 tiene algunos ahorros');
+  check((ga.pf(pa) - 1).abs() < 1e-9, 'los precios de partida son los de hoy');
+  check(ga.netSalary(pa) > ga.netSalary(mk(1).me), 'sueldo mayor que a los 20');
+  check(pa.story.isNotEmpty && pa.story.first.contains('35'), 'historia inicial con la edad');
+  invariants(ga, 'edad 35');
+  var gg = 0;
+  while (!ga.over && gg++ < 40) {
+    ga.apply('end');
+    final e = ga.me.pending;
+    if (e != null) ga.apply('e:${e.opts.first.id}');
+    ga.apply('next');
+  }
+  check(ga.over && ga.me.age <= vEndAge, 'termina a los 60 como máximo');
+  invariants(ga, 'edad 35 final');
+  final gj = VGame(12, const [VSetup('Eva', '🙂', age: 20, edu: 2)]);
+  check(gj.me.edu == 0, 'a los 20 no se puede empezar con universidad');
+
   // --- Estado inicial
   final g0 = mk(1);
   final p0 = g0.me;
@@ -183,7 +205,11 @@ void main() {
     final n = 1 + seed % 4;
     final g = VGame(seed, [
       for (var i = 0; i < n; i++)
-        VSetup('B${i + 1}', '🤖', bot: true, style: const ['equilibrado', 'ahorrador', 'arriesgado'][(i + seed) % 3]),
+        VSetup('B${i + 1}', '🤖',
+            bot: true,
+            style: const ['equilibrado', 'ahorrador', 'arriesgado'][(i + seed) % 3],
+            age: 20 + (seed * 7 + i * 5) % 31,
+            edu: (seed + i) % 3),
     ]);
     var guard = 0;
     while (!g.over && guard++ < 100) {

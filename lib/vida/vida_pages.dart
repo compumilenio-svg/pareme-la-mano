@@ -34,6 +34,8 @@ class _Setup {
   String token;
   bool bot;
   String style;
+  int age = 20;
+  int edu = 0;
   _Setup(String n, this.token, {this.bot = false, this.style = 'equilibrado'}) : name = TextEditingController(text: n);
 }
 
@@ -79,7 +81,7 @@ class _VidaMenuPageState extends State<VidaMenuPage> {
       var n = ps[i].name.text.trim();
       if (n.isEmpty) n = 'Jugador ${i + 1}';
       if (!used.add(n)) n = '$n ${i + 1}';
-      setups.add(VSetup(n, ps[i].token, bot: ps[i].bot, style: ps[i].style));
+      setups.add(VSetup(n, ps[i].token, bot: ps[i].bot, style: ps[i].style, age: ps[i].age, edu: ps[i].edu));
     }
     if (setups.every((s) => s.bot)) {
       ScaffoldMessenger.of(context)
@@ -132,7 +134,7 @@ class _VidaMenuPageState extends State<VidaMenuPage> {
               child: const Padding(
                 padding: EdgeInsets.all(14),
                 child: Text(
-                  '🧭 Empiezas a los 20 años con el sueldo básico de Ecuador, sin ahorros y viviendo con tus padres. '
+                  '🧭 Elige tu edad de partida (de 20 a 50 años). A los 20 empiezas de cero con el sueldo básico de Ecuador; si eliges más edad, empiezas con la situación típica de esa edad: estudios, empleo, ahorros, deudas, pareja e hijos. '
                   'Cada año decides cómo vivir: estudiar, ahorrar, invertir, endeudarte, formar una familia… '
                   'y la vida te lanza imprevistos. ¿Podrás lograr la libertad financiera antes de los 60?',
                   style: TextStyle(fontSize: 15, height: 1.35),
@@ -226,6 +228,36 @@ class _VidaMenuPageState extends State<VidaMenuPage> {
             if (ps.length > 1)
               IconButton(onPressed: () => setState(() => ps.removeAt(i)), icon: const Icon(Icons.close)),
           ]),
+          Row(children: [
+            Text('🎂 Edad: ${s.age} años', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Expanded(
+              child: Slider(
+                value: s.age.toDouble(),
+                min: 20,
+                max: 50,
+                divisions: 30,
+                label: '${s.age}',
+                onChanged: (x) => setState(() {
+                  s.age = x.round();
+                  if (s.age < 22) s.edu = 0;
+                  if (s.age < 24 && s.edu > 1) s.edu = 1;
+                }),
+              ),
+            ),
+          ]),
+          if (s.age >= 22)
+            Row(children: [
+              const Text('🎓 Estudios: '),
+              DropdownButton<int>(
+                value: s.edu,
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Bachiller')),
+                  const DropdownMenuItem(value: 1, child: Text('Técnico')),
+                  if (s.age >= 24) const DropdownMenuItem(value: 2, child: Text('Universitario')),
+                ],
+                onChanged: (x) => setState(() => s.edu = x ?? s.edu),
+              ),
+            ]),
           Row(children: [
             const Text('🤖 Lo juega la PC'),
             Switch(
@@ -485,7 +517,7 @@ class _VidaPlayPageState extends State<VidaPlayPage> {
     return ListView(
       padding: const EdgeInsets.all(10),
       children: [
-        Text('Año ${g.year + 1} de ${vEndAge - vStartAge} · te quedan ${vEndAge - p.age} años',
+        Text('Año ${g.year + 1} de ${vEndAge - p.startAge} · te quedan ${vEndAge - p.age} años',
             style: const TextStyle(fontSize: 12.5, color: Colors.black54)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -912,7 +944,7 @@ class VidaHelpPage extends StatelessWidget {
 
   static const List<List<String>> _rules = [
     ['🎯 Objetivo', 'Lograr la LIBERTAD FINANCIERA antes de los 60 años: que tus ingresos pasivos (intereses del ahorro, inversiones, rentas y negocios administrados por otro) cubran tus gastos + intereses de deudas + 40% de holgura (mínimo \$1.200 de hoy), y que no tengas deudas de tarjeta ni de consumo. Si nadie lo logra, gana quien tenga más patrimonio.'],
-    ['🧭 Cómo empieza', 'A los 20 años, con el sueldo básico de Ecuador (\$470), el IESS descontado, sin ahorros y viviendo con tus padres. Los décimos tercero y cuarto llegan en diciembre y septiembre.'],
+    ['🧭 Cómo empieza', 'Eliges tu edad (20 a 50) y tus estudios. A los 20 empiezas de cero: sueldo básico de Ecuador (\$470) con IESS descontado, sin ahorros y viviendo con tus padres. Con más edad empiezas con la situación típica: más sueldo, algo de ahorro, a veces deuda de tarjeta, pareja e hijos. Los décimos tercero y cuarto llegan en diciembre y septiembre. La partida termina a los 60.'],
     ['📅 Cada año', 'Decides en qué gastas tu tiempo y tu dinero: estudiar, capacitarte, mudarte, ahorrar, invertir, pagar deudas, formar una familia, abrir un negocio, comprar propiedades… Al terminar el año se simulan los 12 meses, sube el costo de vida (3% anual) y la vida te lanza un imprevisto u oportunidad.'],
     ['💵 Dinero', 'Efectivo: no rinde. Ahorro (banco): ~5% al año, siempre disponible. Inversión: ~7,5% promedio, pero cada año puede subir o bajar mucho (todos los jugadores viven el mismo mercado). Lo que te falte para pagar el mes se toma de tus ahorros, luego de tus inversiones y, si no hay, de la tarjeta (28% anual).'],
     ['💳 Deudas', 'Tarjeta 28%, consumo 16%, auto 12%, hipoteca ~9,5-10,5%. Las deudas caras son el mayor enemigo de la libertad. Se pagan primero las de mayor interés.'],

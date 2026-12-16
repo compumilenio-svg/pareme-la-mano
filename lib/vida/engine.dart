@@ -100,10 +100,12 @@ class VAction {
 class VSetup {
   final String name, token, style;
   final bool bot;
-  const VSetup(this.name, this.token, {this.bot = false, this.style = 'equilibrado'});
-  Map<String, dynamic> toJson() => {'n': name, 't': token, 'b': bot, 's': style};
-  static VSetup fromJson(Map<String, dynamic> j) =>
-      VSetup(j['n'] as String, j['t'] as String, bot: j['b'] as bool, style: j['s'] as String);
+  final int age; // edad de partida (20 a 50)
+  final int edu; // estudios al empezar (0 bachiller, 1 técnico, 2 universitario)
+  const VSetup(this.name, this.token, {this.bot = false, this.style = 'equilibrado', this.age = 20, this.edu = 0});
+  Map<String, dynamic> toJson() => {'n': name, 't': token, 'b': bot, 's': style, 'a': age, 'e': edu};
+  static VSetup fromJson(Map<String, dynamic> j) => VSetup(j['n'] as String, j['t'] as String,
+      bot: j['b'] as bool, style: j['s'] as String, age: (j['a'] as int?) ?? 20, edu: (j['e'] as int?) ?? 0);
 }
 
 class VPlayer {
@@ -112,6 +114,7 @@ class VPlayer {
   VPlayer(this.name, this.token, this.bot, this.style);
 
   int age = vStartAge;
+  int startAge = vStartAge;
   double cash = 0, savings = 0, invest = 0;
   int edu = 0, level = 0;
   String studying = '';
@@ -167,13 +170,70 @@ class VGame {
     final mr = Random(seed + 7919);
     market = [for (var i = 0; i < 50; i++) (0.075 + 0.16 * _gauss(mr)).clamp(-0.38, 0.45).toDouble()];
     for (final s in setups) {
-      ps.add(VPlayer(s.name, s.token, s.bot, s.style));
-    }
-    for (final p in ps) {
+      final p = VPlayer(s.name, s.token, s.bot, s.style);
+      ps.add(p);
+      _profile(p, s);
       p.history.add(netWorth(p));
-      p.story.add('Tienes 20 años, un empleo de Auxiliar con el sueldo básico (${vMoney(vSbu)}), vives con tus padres y empiezas sin ahorros.');
     }
     runBots();
+  }
+
+  /// Situación de partida típica para la edad y estudios elegidos.
+  void _profile(VPlayer p, VSetup s) {
+    final a = s.age.clamp(vStartAge, 50);
+    p.age = a;
+    p.startAge = a;
+    var ed = s.edu.clamp(0, 2);
+    if (a < 22) {
+      ed = 0;
+    } else if (a < 24 && ed > 1) {
+      ed = 1;
+    }
+    p.edu = ed;
+    final w = max(0, a - (ed == 0 ? 20 : (ed == 1 ? 22 : 24)));
+    if (a <= vStartAge && ed == 0) {
+      p.story.add('Tienes 20 años, un empleo de Auxiliar con el sueldo básico (${vMoney(vSbu)}), vives con tus padres y empiezas sin ahorros.');
+      return;
+    }
+    p.level = min(4, w ~/ 5);
+    p.savings = w * (150 + rng.nextDouble() * 300);
+    p.cash = rng.nextDouble() * 300;
+    if (a >= 28 && rng.nextDouble() < 0.3) p.invest = w * (80 + rng.nextDouble() * 120);
+    if (rng.nextDouble() < 0.35) p.loans.add(VLoan('tarjeta', 300 + w * 80.0, vCardRate, 24));
+    if (a < 24) {
+      p.housing = 'padres';
+    } else if (a < 30) {
+      p.housing = rng.nextDouble() < 0.5 ? 'padres' : 'cuarto';
+    } else {
+      p.housing = ed >= 1 ? 'depto' : 'cuarto';
+    }
+    final pr = a < 24 ? 0.2 : (a < 30 ? 0.5 : 0.7);
+    if (rng.nextDouble() < pr) {
+      p.partner = true;
+      p.bond = 55 + rng.nextInt(30);
+      p.partnerWorks = rng.nextDouble() < 0.6;
+      if (a >= 27 && rng.nextDouble() < 0.6) p.married = true;
+    }
+    if (p.married && a >= 27) {
+      final n = rng.nextInt(3);
+      for (var i = 0; i < n; i++) {
+        p.kids.add(rng.nextInt(max(1, min(18, a - 22))));
+      }
+      p.kidsBorn = n;
+    }
+    if ((p.partner || p.kids.isNotEmpty) && p.housing == 'padres') p.housing = 'cuarto';
+    if (a >= 26 && ed >= 1 && rng.nextDouble() < 0.3) {
+      p.car = 1;
+      p.carValue = 4500;
+    }
+    p.health = max(40.0, 90 - (a - 20) * 0.6);
+    final fam = [
+      if (p.partner) (p.married ? 'casado/a' : 'con pareja') else 'sin pareja',
+      if (p.kids.isNotEmpty) '${p.kids.length} hijo${p.kids.length == 1 ? '' : 's'}',
+    ].join(', ');
+    p.story.add('Tienes $a años, eres ${vEduNames[ed].toLowerCase()} y trabajas como ${vJobs[ed][p.level]} '
+        '(${vMoney(vSalary[ed][p.level])} brutos al mes). Vives ${vHousingNames[['padres', 'cuarto', 'depto', 'casa'].indexOf(p.housing)].toLowerCase()}, $fam. '
+        'Tienes ahorros por ${vMoney(p.savings + p.cash)}${p.loans.isNotEmpty ? ' y una deuda de tarjeta de ${vMoney(p.loans.first.principal)}' : ''}.');
   }
 
   static double _gauss(Random r) => sqrt(-2 * log(1 - r.nextDouble())) * cos(2 * pi * r.nextDouble());
@@ -183,10 +243,10 @@ class VGame {
   // ------------------------------------------------------------------
   // Cálculos
   // ------------------------------------------------------------------
-  double pf(VPlayer p) => pow(1 + vInfl, p.age - vStartAge).toDouble();
+  double pf(VPlayer p) => pow(1 + vInfl, p.age - p.startAge).toDouble();
 
   /// Los sueldos suben un poco menos que los precios (2,5% vs 3% al año).
-  double sf(VPlayer p) => pow(1.025, p.age - vStartAge).toDouble();
+  double sf(VPlayer p) => pow(1.025, p.age - p.startAge).toDouble();
 
   double liquid(VPlayer p) => p.cash + p.savings + p.invest;
 
@@ -261,7 +321,7 @@ class VGame {
   double freedomNeed(VPlayer p) => max(1200 * pf(p), 1.4 * (expenseMonth(p) + interestMonth(p)));
 
   bool freedomOk(VPlayer p) =>
-      p.age >= 23 && passiveMonth(p) >= freedomNeed(p) && !badDebt(p) && p.cash >= 0;
+      p.age >= p.startAge + 3 && passiveMonth(p) >= freedomNeed(p) && !badDebt(p) && p.cash >= 0;
 
   // ------------------------------------------------------------------
   // Dinero
@@ -782,7 +842,7 @@ class VGame {
   void _simulateYear(VPlayer p) {
     final f = pf(p);
     final rep = <String>[];
-    final yr = min(p.age - vStartAge, market.length - 1);
+    final yr = min(p.age - p.startAge, market.length - 1);
     final mk = market[yr];
     final gross0 = grossSalary(p);
     final nw0 = netWorth(p);
@@ -1580,7 +1640,9 @@ class VGame {
       final fa = ps[a].freedomAge, fb = ps[b].freedomAge;
       if (fa != null && fb == null) return -1;
       if (fb != null && fa == null) return 1;
-      if (fa != null && fb != null && fa != fb) return fa.compareTo(fb);
+      if (fa != null && fb != null && fa - ps[a].startAge != fb - ps[b].startAge) {
+        return (fa - ps[a].startAge).compareTo(fb - ps[b].startAge);
+      }
       return netWorth(ps[b]).compareTo(netWorth(ps[a]));
     });
     return idx;
@@ -1612,7 +1674,7 @@ class VGame {
     void a(String id) => apply('a:$id');
     bool can(String id) => actions(p).any((x) => x.id == id && x.ok);
 
-    if (p.age == vStartAge && p.edu == 0) {
+    if (p.age == p.startAge && p.edu == 0 && p.age < 26) {
       if (st == 'equilibrado' && can('study_uni')) a('study_uni');
       if (st == 'ahorrador' && can('study_tec')) a('study_tec');
     }
