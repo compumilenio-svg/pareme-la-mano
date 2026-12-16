@@ -206,6 +206,10 @@ void main() {
     final c0 = g.ps[0].cash;
     check(g.choose('pledge') && g.mortgaged.contains(19), 'hipotecar');
     check(g.ps[0].cash > c0 && g.rentOf(19) == 0, 'hipoteca da dinero y quita la renta');
+    g.ps[0].pos = 17;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
     check(g.choose('unpledge') && !g.mortgaged.contains(19), 'deshipotecar');
 
     // Cárcel: ve a la cárcel, y se sale pagando o con dobles
