@@ -11,6 +11,14 @@ final ThemeData _ttheme = ThemeData(
   scaffoldBackgroundColor: const Color(0xFFEFF6F4),
 );
 
+const List<String> _tokens = ['🚗', '🎩', '🐶', '🚀', '⛵', '👑', '🐱', '🦄', '🎸', '⚽'];
+const List<String> _short = [
+  'Salida', 'Empleo', 'Súper', 'Depto.', 'Evento', 'Banco', 'Tienda', 'Estudio', 'Préstamo',
+  'Cárcel', 'Salud', 'Casa', 'Bolsa', 'Extra', 'Restaur.', 'Evento', 'Ropa', 'Seguros',
+  'Descanso', 'Terreno', 'Importar', 'Evento', 'Online', 'Cripto', 'Auto', 'Oficinas',
+  'Mercado', '¡Cárcel!', 'Evento', 'Startup', 'Playa', 'Impuesto', 'Taller', 'C.Comer.',
+  'Evento', 'Cooperat.',
+];
 const List<Color> _pc = [Color(0xFF1565C0), Color(0xFFC62828), Color(0xFF2E7D32), Color(0xFFEF6C00)];
 
 Color _kindColor(String k) {
@@ -63,7 +71,8 @@ class _Setup {
   String name;
   bool bot;
   String style;
-  _Setup(this.name, this.bot, this.style);
+  String token;
+  _Setup(this.name, this.bot, this.style, this.token);
 }
 
 class TableroMenuPage extends StatefulWidget {
@@ -75,11 +84,48 @@ class TableroMenuPage extends StatefulWidget {
 class _TableroMenuPageState extends State<TableroMenuPage> {
   int rounds = 40;
   final List<_Setup> ps = [
-    _Setup('Jugador 1', false, 'equilibrado'),
-    _Setup('Ana', true, 'ahorrador'),
-    _Setup('Beto', true, 'arriesgado'),
+    _Setup('Jugador 1', false, 'equilibrado', _tokens[0]),
+    _Setup('Ana', true, 'ahorrador', _tokens[1]),
+    _Setup('Beto', true, 'arriesgado', _tokens[2]),
   ];
   static const _styles = {'ahorrador': 'Ahorrador', 'equilibrado': 'Equilibrado', 'arriesgado': 'Arriesgado'};
+
+  Future<void> _pickToken(int i) async {
+    final t = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Elige tu ficha'),
+        content: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final t in _tokens)
+              Builder(builder: (_) {
+                final taken = ps.any((q) => q != ps[i] && q.token == t);
+                return Opacity(
+                  opacity: taken ? 0.25 : 1,
+                  child: InkWell(
+                    onTap: taken ? null : () => Navigator.pop(ctx, t),
+                    borderRadius: BorderRadius.circular(30),
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: t == ps[i].token ? Colors.teal : Colors.black26, width: 3),
+                      ),
+                      child: Text(t, style: const TextStyle(fontSize: 30)),
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+    if (t != null) setState(() => ps[i].token = t);
+  }
 
   void _start() {
     if (ps.every((p) => p.bot)) {
@@ -93,7 +139,7 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
     for (var i = 0; i < order.length; i++) {
       var n = order[i].name.trim();
       if (n.isEmpty) n = order[i].bot ? 'Robot ${i + 1}' : 'Jugador ${i + 1}';
-      players.add(TPlayer(n, bot: order[i].bot, style: order[i].style));
+      players.add(TPlayer(n, bot: order[i].bot, style: order[i].style)..token = order[i].token);
     }
     final seed = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
     final g = TGame(players, rounds: rounds, seed: seed);
@@ -150,40 +196,73 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
                   style: const TextStyle(color: Colors.black54, fontSize: 12.5)),
             ),
             const SizedBox(height: 8),
-            const Text('Jugadores (hasta 4)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const Text('Jugadores (hasta 4) · toca la ficha o el nombre para cambiarlos', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             for (var i = 0; i < ps.length; i++)
               Card(
                 key: ValueKey(ps[i]),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                  child: Column(
                     children: [
-                      CircleAvatar(backgroundColor: _pc[i], radius: 8),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          initialValue: ps[i].name,
-                          maxLength: 14,
-                          decoration: const InputDecoration(counterText: '', border: InputBorder.none),
-                          onChanged: (v) => ps[i].name = v,
-                        ),
+                      Row(
+                        children: [
+                          InkWell(
+                            onTap: () => _pickToken(i),
+                            borderRadius: BorderRadius.circular(30),
+                            child: Container(
+                              width: 54,
+                              height: 54,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _pc[i].withOpacity(0.18),
+                                border: Border.all(color: _pc[i], width: 3),
+                              ),
+                              child: Text(ps[i].token, style: const TextStyle(fontSize: 28)),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              initialValue: ps[i].name,
+                              maxLength: 14,
+                              decoration: InputDecoration(
+                                counterText: '',
+                                isDense: true,
+                                labelText: ps[i].bot ? 'Nombre del robot' : 'Escribe tu nombre',
+                                suffixIcon: const Icon(Icons.edit, size: 18),
+                                border: const OutlineInputBorder(),
+                              ),
+                              onChanged: (v) => ps[i].name = v,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: ps.length > 1 ? () => setState(() => ps.removeAt(i)) : null,
+                          ),
+                        ],
                       ),
-                      if (ps[i].bot)
-                        DropdownButton<String>(
-                          value: ps[i].style,
-                          underline: const SizedBox(),
-                          items: [
-                            for (final e in _styles.entries)
-                              DropdownMenuItem(value: e.key, child: Text('🤖 ${e.value}')),
-                          ],
-                          onChanged: (v) => setState(() => ps[i].style = v ?? 'equilibrado'),
-                        )
-                      else
-                        const Text('🧑 Humano'),
-                      Switch(value: ps[i].bot, onChanged: (v) => setState(() => ps[i].bot = v)),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: ps.length > 1 ? () => setState(() => ps.removeAt(i)) : null,
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: () => _pickToken(i),
+                            child: const Text('Elegir ficha'),
+                          ),
+                          const Spacer(),
+                          if (ps[i].bot)
+                            DropdownButton<String>(
+                              value: ps[i].style,
+                              underline: const SizedBox(),
+                              items: [
+                                for (final e in _styles.entries)
+                                  DropdownMenuItem(value: e.key, child: Text('🤖 ${e.value}')),
+                              ],
+                              onChanged: (v) => setState(() => ps[i].style = v ?? 'equilibrado'),
+                            )
+                          else
+                            const Text('🧑 Humano'),
+                          Switch(value: ps[i].bot, onChanged: (v) => setState(() => ps[i].bot = v)),
+                        ],
                       ),
                     ],
                   ),
@@ -191,7 +270,8 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
               ),
             if (ps.length < 4)
               TextButton.icon(
-                onPressed: () => setState(() => ps.add(_Setup('Jugador ${ps.length + 1}', false, 'equilibrado'))),
+                onPressed: () => setState(() => ps.add(_Setup('Jugador ${ps.length + 1}', false, 'equilibrado',
+                    _tokens.firstWhere((t) => !ps.any((q) => q.token == t)))))),
                 icon: const Icon(Icons.add),
                 label: const Text('Añadir jugador'),
               ),
@@ -668,7 +748,19 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
         ),
         child: Stack(
           children: [
-            Center(child: Text(s.emoji, style: TextStyle(fontSize: c * 0.46))),
+            Align(
+                alignment: const Alignment(0, -0.45),
+                child: Text(s.emoji, style: TextStyle(fontSize: c * 0.40))),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Text(_short[i],
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: TextStyle(fontSize: c * 0.19, fontWeight: FontWeight.w800, color: Colors.black87, height: 1.0)),
+            ),
             if (s.ownable)
               Positioned(
                 top: 0,
@@ -686,23 +778,23 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                 ),
               ),
             if (here.isNotEmpty)
-              Positioned(
-                bottom: 1,
-                left: 0,
-                right: 0,
+              Align(
+                alignment: const Alignment(0, 0.15),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     for (final k in here)
                       Container(
-                        width: c * 0.26,
-                        height: c * 0.26,
+                        width: c * 0.42,
+                        height: c * 0.42,
                         margin: const EdgeInsets.symmetric(horizontal: 0.5),
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _pc[k % 4],
+                          color: Colors.white,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.2),
+                          border: Border.all(color: _pc[k % 4], width: 2),
                         ),
+                        child: Text(g.ps[k].token, style: TextStyle(fontSize: c * 0.26)),
                       ),
                   ],
                 ),
@@ -736,7 +828,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('${p.name}${p.role == 'emp' ? ' 💼' : (p.role == 'ent' ? ' 🚀' : '')}${p.jail > 0 ? ' ⛓️' : ''}',
+          Text('${p.token} ${p.name}${p.role == 'emp' ? ' 💼' : (p.role == 'ent' ? ' 🚀' : '')}${p.jail > 0 ? ' ⛓️' : ''}',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _pc[g.cur % 4])),
           Text(g.phase == 'setup' ? 'Elige tu rol' : 'Turno ${min(g.round, g.rounds)}/${g.rounds}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 4),
@@ -905,7 +997,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _pc[i % 4], width: i == g.cur ? 3 : 1),
                   ),
-                  child: Text('${g.ps[i].name}${g.ps[i].bot ? ' 🤖' : ''}: ${tMoney(g.netWorth(g.ps[i]))}',
+                  child: Text('${g.ps[i].token} ${g.ps[i].name}${g.ps[i].bot ? ' 🤖' : ''}: ${tMoney(g.netWorth(g.ps[i]))}',
                       style: const TextStyle(fontSize: 12.5)),
                 ),
             ]),

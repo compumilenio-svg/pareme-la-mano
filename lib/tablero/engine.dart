@@ -163,6 +163,7 @@ class TLoan {
 
 class TPlayer {
   String name;
+  String token = ''; // ficha (emoji), solo de presentación
   String role = ''; // emp | ent
   int roleDie = 0;
   int dbl = 0; // dobles seguidos
