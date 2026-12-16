@@ -395,6 +395,32 @@ class TGame {
     return v;
   }
 
+  /// Casillas que faltan para pasar por la Salida (fin de mes).
+  int toPayday(TPlayer p) => p.pos == 0 ? tBoard : tBoard - p.pos;
+
+  /// Sueldo neto que cobrarías en el próximo fin de mes.
+  int netSalaryNow(TPlayer p) {
+    if (!p.employed || p.suspend > 0) return 0;
+    final gross = ((tSalary * (1 + 0.2 * p.edu)) + p.bonusSalary).round();
+    return gross - (gross * tIess).round();
+  }
+
+  /// Gastos del próximo fin de mes: gastos fijos + intereses de deudas.
+  int monthBillNow(TPlayer p) {
+    var v = expenseNow(p);
+    for (final l in p.loans) {
+      v += max(1, (l.principal * l.rate).round());
+    }
+    return v;
+  }
+
+  /// Lo que te faltará de efectivo al llegar el fin de mes (0 si te alcanza).
+  int monthShortfall(TPlayer p) {
+    final inc = netSalaryNow(p) + passiveNow(p);
+    final need = monthBillNow(p) - inc - max(0, p.cash);
+    return need > 0 ? need : 0;
+  }
+
   int _propIncome(TPlayer p, int s) {
     final t = tSquares[s];
     if (mortgaged.contains(s)) return 0;

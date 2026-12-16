@@ -1,6 +1,7 @@
 // Pantallas de "Magnate" (juego de tablero con dados, Ecuador/USD).
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../sfx.dart';
 import 'engine.dart';
@@ -389,6 +390,7 @@ class TableroPlayPage extends StatefulWidget {
 }
 
 class _TableroPlayPageState extends State<TableroPlayPage> {
+  bool _wasDanger = false;
   TGame get g => widget.g;
   late List<int> vis;
   bool busy = false;
@@ -845,7 +847,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             Text('🧾 Balance de ${p.name}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             const Text('ACTIVOS (lo que tienes)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
-            row('💵 Efectivo', tMoney(p.cash)),
+            row('💵 Efectivo', tMoney(p.cash), color: p.cash <= 0 ? Colors.red[800] : null, bold: p.cash <= 0),
             row('🏦 Ahorros', tMoney(p.savings)),
             if (p.poliza > 0) row('🏛️ Póliza', tMoney(p.poliza)),
             for (final s in p.props) row('${tSquares[s].emoji} ${tSquares[s].name}', tMoney(g.propValue(s))),
@@ -859,9 +861,9 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             const Text('PASIVOS (lo que debes)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
             if (p.loans.isEmpty) const Text('Sin deudas 🎉'),
             for (final l in p.loans)
-              row('💳 ${l.kind} (${(l.rate * 100).toStringAsFixed(1)}% mensual)', tMoney(l.principal)),
+              row('💳 ${l.kind} (${(l.rate * 100).toStringAsFixed(1)}% mensual)', tMoney(l.principal), color: Colors.red[800]),
             const Divider(),
-            row('⚖️ PATRIMONIO', tMoney(g.netWorth(p)), bold: true),
+            row('⚖️ PATRIMONIO', tMoney(g.netWorth(p)), bold: true, color: g.netWorth(p) < 0 ? Colors.red[800] : null),
             const SizedBox(height: 10),
             Text('Ingresos pasivos ≈ ${tMoney(g.passiveNow(p))} / mes\nGastos ≈ ${tMoney(g.expenseNow(p))} / mes',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1033,11 +1035,24 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
     if (g.over) return const SizedBox();
     if (handoff) return Theme(data: _ttheme, child: Scaffold(body: _handoffView()));
     final p = g.me;
-    Widget chip(String t) => Container(
+    Widget chip(String t, {bool red = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-          child: Text(t, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(
+            color: red ? const Color(0xFFD50000) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: red ? Border.all(color: const Color(0xFF7F0000), width: 1.5) : null,
+          ),
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: red ? 13.5 : 12.5,
+                  fontWeight: red ? FontWeight.w900 : FontWeight.w600,
+                  color: red ? Colors.white : null)),
         );
+    final nw = g.netWorth(p);
+    final short = p.laps == 0 ? 0 : g.monthShortfall(p);
+    final danger = p.cash <= 0 || p.debt > 0 || nw < 0 || short > 0;
+    if (danger && !_wasDanger) HapticFeedback.heavyImpact();
+    _wasDanger = danger;
     final feed = g.feed.length > 8 ? g.feed.sublist(g.feed.length - 8) : g.feed;
     return Theme(
       data: _ttheme,
@@ -1058,16 +1073,17 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
           padding: const EdgeInsets.all(8),
           children: [
             Wrap(spacing: 6, runSpacing: 6, children: [
-              chip('💵 ${tMoney(p.cash)}'),
+              chip('💵 ${tMoney(p.cash)}${p.cash <= 0 ? ' ¡SIN EFECTIVO!' : ''}', red: p.cash <= 0),
               chip('🏦 ${tMoney(p.savings)}'),
-              chip('💳 ${tMoney(p.debt)}'),
-              chip('⚖️ ${tMoney(g.netWorth(p))}'),
+              chip('💳 Debes ${tMoney(p.debt)}', red: p.debt > 0),
+              chip('⚖️ ${tMoney(nw)}${nw < 0 ? ' · EN NÚMEROS ROJOS' : ''}', red: nw < 0),
               chip(p.role == 'emp' ? '💼 Empleado' : (p.role == 'ent' ? '🚀 Emprendedor' : '🎲 Sin rol')),
               chip(p.employed ? '✅ Con sueldo' : '⛔ Sin sueldo'),
               chip('⭐ Estatus ${p.status}'),
               chip('🪪 ${p.credit}'),
               chip('🏖️ Fondo común ${tMoney(g.pot)}'),
             ]),
+            if (danger) _DangerBanner(p: p, g: g, short: short, nw: nw),
             const SizedBox(height: 8),
             LayoutBuilder(builder: (context, box) {
               final w = box.maxWidth;
@@ -1138,7 +1154,10 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                     border: Border.all(color: _pc[i % 4], width: i == g.cur ? 3 : 1),
                   ),
                   child: Text('${g.ps[i].token} ${g.ps[i].name}${g.ps[i].bot ? ' 🤖' : ''}: ${tMoney(g.netWorth(g.ps[i]))}',
-                      style: const TextStyle(fontSize: 12.5)),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: g.netWorth(g.ps[i]) < 0 ? Colors.red[800] : null,
+                          fontWeight: g.netWorth(g.ps[i]) < 0 ? FontWeight.w900 : null)),
                 ),
             ]),
             const SizedBox(height: 8),
@@ -1381,6 +1400,82 @@ class _FlipCardState extends State<_FlipCard> with SingleTickerProviderStateMixi
           );
         },
       ),
+    );
+  }
+}
+
+
+/// Aviso rojo que late cuando el jugador está en problemas de dinero.
+class _DangerBanner extends StatefulWidget {
+  final TPlayer p;
+  final TGame g;
+  final int short, nw;
+  const _DangerBanner({required this.p, required this.g, required this.short, required this.nw});
+  @override
+  State<_DangerBanner> createState() => _DangerBannerState();
+}
+
+class _DangerBannerState extends State<_DangerBanner> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.p, g = widget.g;
+    final lines = <String>[];
+    if (p.cash <= 0) lines.add('No tienes efectivo: cualquier gasto te obliga a pedir un préstamo de emergencia.');
+    if (p.debt > 0) {
+      var i = 0;
+      for (final l in p.loans) {
+        i += max(1, (l.principal * l.rate).round());
+      }
+      lines.add('Debes ${tMoney(p.debt)} y cada mes pagas ${tMoney(i)} solo de intereses.');
+    }
+    if (widget.nw < 0) lines.add('Debes más de lo que tienes: tu patrimonio es -${tMoney(-widget.nw)}.');
+    if (p.laps > 0) {
+      final d = g.toPayday(p);
+      final inc = g.netSalaryNow(p) + g.passiveNow(p);
+      lines.add('Fin de mes en $d casilla${d == 1 ? '' : 's'}: entran ${tMoney(inc)} y salen ${tMoney(g.monthBillNow(p))}.');
+      if (widget.short > 0) {
+        lines.add('Te faltarán ${tMoney(widget.short)}. Lo que no pagues se vuelve deuda de emergencia al 10% mensual.');
+      }
+    }
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = _c.value;
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Color.lerp(const Color(0xFFB71C1C), const Color(0xFFFF1744), t),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: [BoxShadow(color: Colors.red.withOpacity(0.35 + 0.45 * t), blurRadius: 6 + 14 * t)],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('🚨 ¡ALERTA: ESTÁS EN NÚMEROS ROJOS!',
+                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              for (final l in lines)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text('• $l', style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                ),
+              const SizedBox(height: 6),
+              const Text('Piensa: vende algo, pide un trabajo extra o evita gastos antes de seguir.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12.5, fontStyle: FontStyle.italic)),
+            ],
+          ),
+        );
+      },
     );
   }
 }
