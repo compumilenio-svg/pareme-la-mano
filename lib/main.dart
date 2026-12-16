@@ -231,7 +231,7 @@ class MenuPage extends StatelessWidget {
             Card(
               child: ListTile(
                 leading: const Text('🎲', style: TextStyle(fontSize: 32)),
-                title: const Text('Camino a la Libertad Financiera'),
+                title: const Text('Magnate: el tablero de las finanzas'),
                 subtitle: const Text(
                     'Juego de tablero con dados tipo Monopoly: empiezas sin dinero, consigue empleo, préstamos, propiedades, negocios e inversiones'),
                 onTap: () => Navigator.of(context).push(

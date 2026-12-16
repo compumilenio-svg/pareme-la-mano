@@ -105,7 +105,7 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
     return Theme(
       data: _ttheme,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Camino a la Libertad Financiera')),
+        appBar: AppBar(title: const Text('Magnate: el tablero de las finanzas')),
         body: ListView(
           padding: const EdgeInsets.all(14),
           children: [
@@ -849,7 +849,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
       data: _ttheme,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Camino a la Libertad', style: TextStyle(fontSize: 17)),
+          title: const Text('Magnate', style: TextStyle(fontSize: 17)),
           actions: [
             IconButton(tooltip: 'Mi balance', icon: const Icon(Icons.receipt_long), onPressed: _balance),
             IconButton(
