@@ -14,7 +14,6 @@ import 'parchis/parchis_pages.dart';
 import 'pares/pares_pages.dart';
 import 'billar/billar_pages.dart';
 import 'detective/detective_pages.dart';
-import 'finanzas/finanzas_pages.dart';
 import 'tablero/tablero_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
@@ -236,17 +235,6 @@ class MenuPage extends StatelessWidget {
                     'Juego de tablero con dados tipo Monopoly: empiezas sin dinero, consigue empleo, préstamos, propiedades, negocios e inversiones'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const TableroMenuPage()),
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Text('💰', style: TextStyle(fontSize: 32)),
-                title: const Text('Imperio de Negocios'),
-                subtitle: const Text(
-                    'Aprende finanzas jugando: negocios, bolsa, ahorro, seguros, impuestos y crisis · compite o juega en equipo'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const FinanzasMenuPage()),
                 ),
               ),
             ),
