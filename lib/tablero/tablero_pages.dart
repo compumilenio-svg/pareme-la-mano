@@ -1,4 +1,4 @@
-// Pantallas de "Camino a la Libertad Financiera" (juego de tablero con dados).
+// Pantallas de "Magnate" (juego de tablero con dados, Ecuador/USD).
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,11 +13,11 @@ final ThemeData _ttheme = ThemeData(
 
 const List<String> _tokens = ['🚗', '🎩', '🐶', '🚀', '⛵', '👑', '🐱', '🦄', '🎸', '⚽'];
 const List<String> _short = [
-  'Salida', 'Empleo', 'Súper', 'Depto.', 'Evento', 'Banco', 'Tienda', 'Estudio', 'Préstamo',
-  'Cárcel', 'Salud', 'Casa', 'Bolsa', 'Extra', 'Restaur.', 'Evento', 'Ropa', 'Seguros',
-  'Descanso', 'Terreno', 'Importar', 'Evento', 'Online', 'Cripto', 'Auto', 'Oficinas',
-  'Mercado', '¡Cárcel!', 'Evento', 'Startup', 'Playa', 'Impuesto', 'Taller', 'C.Comer.',
-  'Evento', 'Cooperat.',
+  'Salida', 'Empleo', 'Súper', 'Cuartos', 'Evento', 'Banco', 'Tienda', 'Estudio', 'Préstamo',
+  'Cárcel', 'Salud', 'Casita', 'Bolsa', 'Extra', 'Encebol.', 'Evento', 'Ropa', 'Seguros',
+  'Descanso', 'Terreno', 'Importad.', 'Evento', 'Online', 'Cripto', 'Concesion.', 'Oficinas',
+  'Mercado', '¡Cárcel!', 'Evento', 'Marketing', 'Cabaña', 'SRI', 'Cafetería', 'Mall',
+  'Evento', 'Póliza',
 ];
 const List<Color> _pc = [Color(0xFF1565C0), Color(0xFFC62828), Color(0xFF2E7D32), Color(0xFFEF6C00)];
 
@@ -48,6 +48,8 @@ Color _kindColor(String k) {
     case 'stock':
     case 'crypto':
       return const Color(0xFFC5E1A5);
+    case 'mall':
+      return const Color(0xFFB39DDB);
     case 'tax':
       return const Color(0xFFCFD8DC);
     case 'jail':
@@ -163,7 +165,7 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
               ),
               child: const Text(
                 '🎲 Empiezas de cero y eliges tu rol: 💼 Empleado (sueldo, pero esperas un mes para cobrar) o '
-                '🚀 Emprendedor (el banco te presta dinero, pero empiezas con deuda). Tira los dados y avanza por el tablero: '
+                '🚀 Emprendedor (vive de sus negocios), con crédito inicial opcional. Todo en dólares, con el sueldo básico de Ecuador. Tira los dados y avanza por el tablero: '
                 'ahorra en el 🏦 banco, pide un 💳 préstamo, compra 🏠 propiedades y 🏪 negocios, '
                 'invierte en la 📈 bolsa y cobra rentas cuando otros caen en tus casillas.\n\n'
                 'Cada vuelta por la 🏁 salida es un mes: cobras y pagas gastos. '
@@ -299,22 +301,27 @@ class TableroHelpPage extends StatelessWidget {
     '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen todos tus gastos. '
         'Si nadie lo logra, gana quien tenga más patrimonio (todo lo que tienes menos lo que debes) al terminar los turnos.',
     '🎭 Tu rol|Al empezar eliges: 💼 EMPLEADO (tienes sueldo fijo pero empiezas sin dinero y debes esperar un mes para cobrar); '
-        'o 🚀 EMPRENDEDOR (el banco te presta \$1.500 para empezar, pero comienzas con deuda). Cada casilla da algo distinto según tu rol.',
+        'o 🚀 EMPRENDEDOR (sin sueldo, vive de sus negocios). Empiezas con \$0, pero puedes tomar un crédito inicial: el empleado hasta \$1.500 (16% anual), el emprendedor un microcrédito de hasta \$5.000 (10% anual). Todo en dólares (USD), con el Sueldo Básico de Ecuador (\$470). Cada casilla da algo distinto según tu rol.',
     '🎲 Tu turno|Tira los dos dados y tu ficha avanza la suma. Luego, la tarjeta de la casilla se da la vuelta y haces lo que diga la casilla: comprar, pagar, ahorrar, pedir un préstamo…',
     '🏁 La salida es el fin de mes|Cada vez que pasas por la salida cobras sueldo, rentas y ganancias, y pagas alimentación, arriendo, transporte, '
         'seguros e intereses. Si no te alcanza, el juego usa tus ahorros… o te endeudas al 10% mensual. ¡Por eso conviene ahorrar!',
-    '💼 Empieza desde cero|No tienes dinero ni empleo. Cae en 💼 Empleo para tener sueldo, en 🛠️ Trabajo extra para ganar dinero rápido, '
+    '💼 Empieza desde cero|Empiezas con \$0. Cae en 💼 Empleo para tener sueldo (si eres emprendedor), en 🛠️ Trabajo extra para ganar dinero rápido, '
         'o en 💳 Préstamo si quieres empezar un negocio.',
     '🏠 Propiedades y 🏪 negocios|Si caes en una casilla sin dueño puedes comprarla (al contado o con crédito). '
         'Si otro jugador cae en tu casilla, te paga. Además te dan ingresos cada mes.',
     '🏠 Renta, casas y hoteles (como en el Monopoly)|Si caes en una propiedad o negocio ajeno, le PAGAS RENTA al dueño. '
         'Si un jugador junta todo un grupo de color (monopolio), la renta se duplica y puede construir casas (hasta 4) y luego un hotel: '
         'la renta llega a ser 15 veces mayor. Construye parejo en todo el grupo. Si no puedes pagar, vendes, hipotecas… o quiebras y tus bienes pasan al dueño al que le debes.',
-    '⛓️ Cárcel|Se llega por la casilla "Ve a la cárcel", por tres dobles seguidos o por evadir impuestos. Para salir: paga \$150 de fianza o saca dobles (3 intentos; al tercero pagas igual).',
+    '⛓️ Cárcel (cada rol tiene su reverso)|Se llega por "Ve a la cárcel", tres dobles seguidos o evadir impuestos. La tarjeta se voltea y muestra el motivo. '
+        'EMPLEADO: juicio de alimentos o conducir en estado etílico; pierde 2 turnos (2 meses sin sueldo), multa de \$250 y abogado de \$120. '
+        'EMPRENDEDOR: clausura por evasión al SRI o demanda por no afiliar al IESS; pierde 2 turnos y sus negocios no producen; paga la multa del SRI (20% de su patrimonio) o una fianza de \$600 para salir ya.',
+    '🛍️ Centro comercial y estatus|Smartphone \$800, auto usado \$6.000, auto nuevo \$18.000, departamento \$45.000 y casa \$85.000 (IVA incluido). Dan puntos de ESTATUS, necesarios para los negocios VIP (📣 Agencia de Marketing: 1; ☕ Franquicia: 2), pero suben tus gastos. Tu primera casa o departamento elimina el arriendo; el segundo se renta. Se puede comprar con crédito (20% de entrada).',
+    '🧑‍💼 Empleados y publicidad|En tus negocios puedes contratar empleados (+\$300 al mes, pero cuestan \$230: sueldo, décimos e IESS) y pagar campañas: redes sociales/TikTok (\$200, duplica lo que cobras cuando alguien cae) o radio/TV nacional (\$900, lo triplica y suma \$60 al mes).',
+    '🏛️ Ahorro e inversión|El banco paga ≈7% anual y la póliza de la 🏛️ Cooperativa ≈9%. En 📈 Bolsa y ₿ Cripto, al caer se tira el dado de mercado: de 4 a 6 el precio sube 50%, de 1 a 3 baja 40%.',
     '🎲 Dobles|Si sacas el mismo número en los dos dados, tiras otra vez al terminar. Tres dobles seguidos mandan a la cárcel.',
     '🏦 Hipotecas|Una propiedad sin construcciones se puede hipotecar: recibes dinero al instante, pero no cobra renta hasta que la recuperes.',
     '🏖️ Fondo común|Los impuestos y multas se juntan en el fondo común. Quien cae en 🏖️ Descanso lo cobra.',
-    '🧾 Impuestos|Cuando caes en 🧾 declaras tus ingresos. Evadir da menos gasto, pero puedes ser auditado: multa del triple y cárcel.',
+    '🧾 SRI e IESS|Los empleados aportan 9,45% de su sueldo al IESS. En 🧾 SRI declaras tus ingresos (impuesto a la renta; el IVA del 15% va incluido en tus compras). Un Contador Tributario (\$300) reduce el pago a la mitad. Evadir puede costarte una auditoría: multa del triple y detención.',
     '🛡️ Seguros|Salud, negocio y legal. Cuestan poco al mes y te salvan de emergencias carísimas.',
     '🎴 Eventos|Crisis de la bolsa, pandemia, inflación, ciberataques, bonos… Cada uno trae una lección del mundo real.',
     '🏚️ Quiebra|Si tus deudas son demasiado grandes, quiebras: pierdes todo y no te prestan por un tiempo.',
@@ -458,21 +465,22 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
     final color = emp ? const Color(0xFFBBDEFB) : const Color(0xFFFFE0B2);
     final lines = emp
         ? const [
-            '✅ Tienes trabajo con sueldo fijo.',
-            '⏳ Empiezas SIN dinero: cobras al pasar por la salida (en un mes).',
+            '💼 Ingreso fijo: Sueldo Básico \$470 al mes, menos 9,45% de IESS.',
+            '⏳ Empiezas con \$0: cobras al pasar por la salida (en un mes).',
+            '💳 Crédito de consumo opcional: hasta \$1.500 al 16% anual.',
             '🏠 Entrada de solo 10% para propiedades.',
-            '🩺 Seguro de salud barato.',
-            '🪪 Crédito más fácil.',
+            '🩺 Seguro de salud barato y estabilidad.',
           ]
         : const [
-            '💰 Recibes \$1.500 del banco para arrancar.',
-            '💳 Empiezas con una DEUDA que paga intereses cada mes.',
-            '🏪 15% de descuento al comprar negocios.',
-            '🛠️ Trabajo freelance mejor pagado.',
-            '🎓 Los estudios mejoran tus negocios.',
+            '🚀 Sin sueldo fijo: vives de tus negocios.',
+            '💳 Microcrédito productivo opcional: hasta \$5.000 al 10% anual.',
+            '🏪 Puedes abrir negocios desde el turno 1.',
+            '🏷️ 15% de descuento al comprar negocios.',
+            '⚠️ Más riesgo: si el negocio falla, la deuda sigue.',
           ];
+    final amounts = emp ? const [0, 500, 1000, 1500] : const [0, 1000, 2500, 5000];
     return SizedBox(
-      height: 330,
+      height: 440,
       child: _FlipCard(
         flip: true,
         auto: false,
@@ -489,6 +497,9 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               const SizedBox(height: 8),
               Text(emp ? 'EMPLEADO' : 'EMPRENDEDOR',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(emp ? 'Bajo riesgo\nflujo fijo' : 'Alto riesgo\nescalabilidad',
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 14),
               const Text('Toca para\ngirar la tarjeta',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
@@ -513,19 +524,26 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final l in lines)
-                        Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(l, style: const TextStyle(fontSize: 12.5))),
+                        Padding(padding: const EdgeInsets.only(bottom: 5), child: Text(l, style: const TextStyle(fontSize: 12))),
                     ],
                   ),
                 ),
               ),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(c, role),
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  child: Text('Elegir ${emp ? '💼' : '🚀'}', style: const TextStyle(fontWeight: FontWeight.w900)),
+              const Text('Elige y empieza:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              for (final a in amounts)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 34,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(c, '$role:$a'),
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)),
+                      child: Text(a == 0 ? 'Sin crédito' : 'Con crédito \$$a',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -541,7 +559,8 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
       barrierDismissible: false,
       builder: (c) => Dialog(
         insetPadding: const EdgeInsets.all(12),
-        child: Padding(
+        child: SingleChildScrollView(
+         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -549,7 +568,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               Text('${p.token} ${p.name}: elige tu rol',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
-              const Text('Toca una tarjeta para girarla y ver qué incluye.',
+              const Text('Toca una tarjeta para girarla, ver qué incluye y elegir si tomas un crédito inicial.',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
               const SizedBox(height: 10),
               Row(
@@ -562,12 +581,14 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               ),
             ],
           ),
+         ),
         ),
       ),
     );
     if (role == null || !mounted) return;
     setState(() {
-      g.chooseRole(role);
+      final parts = role.split(':');
+      g.chooseRole(parts[0], int.parse(parts[1]));
       dieA = 0;
       dieB = 0;
     });
@@ -824,6 +845,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
             const Text('ACTIVOS (lo que tienes)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
             row('💵 Efectivo', tMoney(p.cash)),
             row('🏦 Ahorros', tMoney(p.savings)),
+            if (p.poliza > 0) row('🏛️ Póliza', tMoney(p.poliza)),
             for (final s in p.props) row('${tSquares[s].emoji} ${tSquares[s].name}', tMoney(g.propValue(s))),
             for (final s in p.biz.keys)
               row('${tSquares[s].emoji} ${tSquares[s].name} (${p.biz[s]} empl.)', tMoney(g.bizValue(p, s))),
@@ -1040,6 +1062,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               chip('⚖️ ${tMoney(g.netWorth(p))}'),
               chip(p.role == 'emp' ? '💼 Empleado' : (p.role == 'ent' ? '🚀 Emprendedor' : '🎲 Sin rol')),
               chip(p.employed ? '✅ Con sueldo' : '⛔ Sin sueldo'),
+              chip('⭐ Estatus ${p.status}'),
               chip('🪪 ${p.credit}'),
               chip('🏖️ Fondo común ${tMoney(g.pot)}'),
             ]),
@@ -1182,7 +1205,7 @@ class TableroEndPage extends StatelessWidget {
       '💰 Cobró ${tMoney(p.rentGot)} en rentas y pagó ${tMoney(p.rentPaid)} en rentas a otros.',
       '📈 Ingresos pasivos del último mes: ${tMoney(p.passive)} · Gastos: ${tMoney(p.expenses)}'
           '${p.passive >= max(400, p.expenses) ? ' ✅ (los cubre)' : ' (no alcanzan a cubrir los gastos)'}.',
-      '💳 Deudas al final: ${tMoney(p.debt)} · Efectivo: ${tMoney(p.cash)} · Ahorro: ${tMoney(p.savings)}.',
+      '💳 Deudas al final: ${tMoney(p.debt)} · Efectivo: ${tMoney(p.cash)} · Ahorro: ${tMoney(p.savings + p.poliza)}.',
       if (p.bankrupt > 0) '💥 Se quedó sin dinero ${p.bankrupt} vez/veces.',
       if (p.evaded > 0) '⛓️ Evadió impuestos.',
     ];

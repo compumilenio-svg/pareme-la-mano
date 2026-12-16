@@ -1,30 +1,41 @@
-// "Camino a la Libertad Financiera": juego de tablero con dados (tipo Monopoly).
-// Se empieza SIN dinero y sin empleo. Motor determinista (semilla) y puro Dart.
+// "Magnate": juego de tablero con dados (tipo Monopoly) ambientado en Ecuador (USD).
+// Se empieza SIN dinero. Motor determinista (semilla) y puro Dart.
 import 'dart:math';
 
 const int tBoard = 36;
-const int tSalary = 600; // sueldo por vuelta (mes)
+const int tSalary = 470; // Sueldo Básico Unificado (SBU) de Ecuador, por vuelta (mes)
+const double tIess = 0.0945; // aporte personal al IESS (empleados)
 const int tSubsidy = 200; // subsidio si no tienes empleo
 const int tFood = 130;
 const int tServices = 40;
 const int tTransport = 40;
-const int tCarCost = 90; // gasolina y mantenimiento por vuelta
+const int tCarCost = 110; // gasolina, matrícula y mantenimiento (auto usado) por vuelta
+const int tCarCostNew = 180; // auto nuevo
+const int tPhonePlan = 25; // plan del smartphone por mes
+const int tPhonePrice = 800;
+const int tCarUsed = 6000, tCarNew = 18000, tDepto = 45000, tCasa = 85000;
+const double tSaveRate = 0.0058; // banco ≈ 7% anual
+const double tPolizaRate = 0.0072; // póliza / cooperativa ≈ 9% anual
+const int tAdsSocial = 200, tAdsMedia = 900, tAdsMediaMonthly = 60;
+const int tContador = 300;
+const int tBail = 600; // fianza del emprendedor
 const int tRent = 130; // arriendo si no tienes vivienda propia
 const int tCarPrice = 2800;
 const int tEduCost = 400;
 const int tGigPay = 220;
 const int tImportCost = 600;
-const int tStaffCost = 400;
-const int tStaffGain = 90;
+const int tStaffCost = 400; // costo de contratar
+const int tStaffGain = 300; // lo que aporta un empleado al negocio por mes
+const int tStaffWage = 230; // sueldo + décimos + IESS patronal por mes
 const double tTaxRate = 0.15;
 const Map<String, int> tPremium = {'salud': 35, 'negocio': 60, 'legal': 25};
 const List<List<int>> tGroups = [
   [3, 11, 30],
-  [19, 25, 33],
+  [19, 25],
   [6, 14, 22],
   [29, 32],
 ];
-const List<String> tGroupNames = ['Residencial', 'Comercial', 'Negocios de barrio', 'Tecnología e industria'];
+const List<String> tGroupNames = ['Residencial', 'Terrenos y oficinas', 'Negocios de barrio', 'Marketing y franquicias'];
 const List<double> tRentMult = [1, 2.5, 5, 8, 11, 15];
 const int tJailFee = 150;
 int tGroupOf(int sq) => tGroups.indexWhere((g) => g.contains(sq));
@@ -32,13 +43,15 @@ int tGroupOf(int sq) => tGroups.indexWhere((g) => g.contains(sq));
 const Map<String, List<String>> tRoleNotes = {
   'start': ['Tu sueldo llega aquí cada mes.', 'Aquí se liquidan las ganancias de tus negocios.'],
   'job': ['Pides un ascenso: tu sueldo sube \$40 (hasta 3 veces).', 'Si tu negocio no despega, puedes emplearte.'],
+  'mall': ['Con tu sueldo fijo el banco financia casa y auto con 20% de entrada.', 'Con tus negocios tienes ingresos para pagar cuotas, pero cuida tu flujo de caja.'],
+  'jail': ['Te detienen por una infracción grave o un juicio de alimentos: multa y pierdes 2 turnos.', 'Te detienen por evasión al SRI o por no afiliar al IESS: multa o fianza.'],
   'gig': ['Horas extra: +\$220.', 'Cliente freelance: +\$300.'],
   'bank': ['Ahorra una parte de tu sueldo cada mes.', 'Guarda un colchón para los meses malos del negocio.'],
   'loan': ['Tu sueldo respalda el crédito (+\$800 de límite).', 'Tu negocio respalda el crédito (+\$800 de límite).'],
   'edu': ['Tu sueldo sube 20% por cada nivel.', 'Tus negocios ganan 10% más por cada nivel.'],
   'prop': ['Con sueldo fijo el banco pide solo 10% de entrada.', 'Entrada del 20% para comprar con crédito.'],
   'biz': ['Pagas el precio completo.', '15% de descuento: conoces el negocio.'],
-  'tax': ['Tu empresa declara tu sueldo: solo puedes pagar todo, y deduces 20% si tienes seguro de salud o estudios.', 'Tú declaras tus ingresos: evadir es tentador, pero muy arriesgado.'],
+  'tax': ['Tu empresa retiene el impuesto de tu sueldo: deduces 20% con seguro de salud o estudios.', 'Tú declaras tus ingresos y cobras IVA: evadir es tentador, pero muy arriesgado.'],
   'health': ['La seguridad social baja la consulta a \$60.', 'Sin seguro pagas \$150.'],
   'ins': ['El seguro de salud te cuesta solo \$15 al mes.', 'El seguro del negocio te protege de incendios y ciberataques.'],
   'event': ['Puede haber despidos o ascensos.', 'Puede irse un cliente o llegar un gran contrato.'],
@@ -57,46 +70,46 @@ const List<TSq> tSquares = [
   TSq('start', '🏁', 'SALIDA', 'Cada vez que pasas por aquí termina el mes: cobras sueldo, rentas y ganancias, y pagas gastos, intereses y seguros.'),
   TSq('job', '💼', 'Empleo', 'Aquí consigues un empleo con sueldo fijo cada mes. ¡Sin empleo solo recibes un pequeño subsidio!'),
   TSq('shop', '🛒', 'Supermercado', 'Compras extra del hogar. Los gastos pequeños y frecuentes también se acumulan.'),
-  TSq('prop', '🏢', 'Departamento', 'Un inmueble: lo rentas (ingreso pasivo) o vives en él sin pagar arriendo.', cost: 2000, income: 70, landing: 160),
+  TSq('prop', '🏘️', 'Cuartos de renta', 'Un edificio de cuartos: los arriendas y cobras renta cada mes (ingreso pasivo).', cost: 2000, income: 70, landing: 160),
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real: crisis, pandemia, premios, emergencias…'),
-  TSq('bank', '🏦', 'Banco', 'Ahorra con interés cada mes o saca tu dinero. El ahorro te protege de las emergencias.'),
-  TSq('biz', '🏪', 'Tienda de barrio', 'Un negocio barato. Te da ganancias cada mes y puedes contratar empleados.', cost: 1200, income: 90, landing: 70),
+  TSq('bank', '🏦', 'Banco', 'Ahorra con un interés de ≈7% anual o saca tu dinero. El ahorro te protege de las emergencias.'),
+  TSq('biz', '🏪', 'Tienda de barrio', 'Un negocio barato. Te da ganancias cada mes; puedes contratar empleados y pagar publicidad.', cost: 1200, income: 90, landing: 70),
   TSq('edu', '🎓', 'Educación', 'Estudiar cuesta, pero sube tu sueldo para siempre y mejora tu crédito.'),
   TSq('loan', '💳', 'Préstamo', 'Pide dinero prestado. Úsalo para invertir, no para gastar: los intereses se pagan cada mes.'),
-  TSq('jail', '⛓️', 'Cárcel (de visita)', 'Solo estás de visita. Cuidado con la casilla "Ve a la cárcel".'),
+  TSq('jail', '⛓️', 'Cárcel (de visita)', 'Solo estás de visita. Cuidado con la casilla "Ve a la cárcel": la tarjeta de tu rol dice el motivo y la multa.'),
   TSq('health', '🏥', 'Salud', 'Una consulta médica. Con seguro de salud casi no pagas.'),
-  TSq('prop', '🏠', 'Casa', 'Una casa familiar. Renta mejor que un departamento.', cost: 3500, income: 120, landing: 280),
-  TSq('stock', '📈', 'Bolsa de valores', 'Compra y vende acciones. Los precios suben y bajan: diversifica.'),
+  TSq('prop', '🏠', 'Casita de renta', 'Una casa pequeña para arrendar. Renta mejor que los cuartos.', cost: 3500, income: 120, landing: 280),
+  TSq('stock', '📈', 'Bolsa de valores', 'Bolsa de Quito/Guayaquil. Al caer, el dado de mercado puede darte +50% o -40% en el precio.'),
   TSq('gig', '🛠️', 'Trabajo extra', 'Un trabajito por cuenta propia: dinero rápido sin empleo.'),
-  TSq('biz', '🍽️', 'Restaurante', 'Mucha gente y mucho gasto. Rinde más, pero sufre en crisis.', cost: 2200, income: 160, landing: 120),
+  TSq('biz', '🍲', 'Restaurante de encebollados', 'Mucha gente y mucho gasto. Rinde más, pero sufre en crisis.', cost: 2200, income: 160, landing: 120),
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
   TSq('clothes', '👕', 'Ropa y gustos', 'Un gusto personal: da felicidad, pero no es una inversión.'),
   TSq('ins', '🛡️', 'Seguros', 'Contrata o cancela seguros de salud, negocio y legal. Cuestan poco al mes.'),
   TSq('rest', '🏖️', 'Descanso / Fondo común', 'Vacaciones. Además cobras el fondo común: lo que se juntó de impuestos y multas de todos.'),
   TSq('prop', '🌳', 'Terreno', 'Un terreno: renta poco, pero su precio sube con el tiempo.', cost: 1500, income: 30, landing: 100),
-  TSq('import', '🚢', 'Importaciones', 'Compra mercadería barata en el exterior para venderla luego en el Mercado.'),
+  TSq('import', '🚢', 'Importadora', 'Compra mercadería barata en el exterior para venderla luego en el Mercado.'),
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
   TSq('biz', '🛒', 'Tienda en línea', 'Vendes por internet. Cuidado con los ciberataques.', cost: 1600, income: 110, landing: 80),
-  TSq('crypto', '₿', 'Criptomonedas', 'Muy riesgosas: pueden duplicarse o perder casi todo.'),
-  TSq('car', '🚗', 'Auto', 'Un auto da comodidad, pero pierde valor y cuesta mantenerlo cada mes.'),
+  TSq('crypto', '₿', 'Criptomonedas', 'Muy riesgosas. Al caer, el dado de mercado puede darte +50% o -40% en el precio.'),
+  TSq('car', '🚗', 'Concesionario', 'Compra un auto usado (\$6.000) o nuevo (\$18.000). Da estatus, pero pierde valor y cuesta mantenerlo cada mes.'),
   TSq('prop', '🏬', 'Oficinas', 'Edificio de oficinas: renta alta.', cost: 4500, income: 160, landing: 360),
   TSq('market', '📦', 'Mercado', 'Aquí vendes la mercadería que importaste.'),
-  TSq('gojail', '🚔', 'Ve a la cárcel', 'Pierdes 2 turnos. A la cárcel se llega por delitos como evadir impuestos.'),
+  TSq('gojail', '🚔', 'Ve a la cárcel', 'Detención: pierdes 2 turnos y pagas una multa según tu rol (voltea la tarjeta para ver el motivo).'),
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
-  TSq('biz', '📱', 'Startup fintech', 'Puede crecer muchísimo… o fallar. Muy volátil.', cost: 3500, income: 150, landing: 200),
-  TSq('prop', '🏝️', 'Casa de playa', 'Propiedad de lujo con renta alta.', cost: 6500, income: 220, landing: 520),
-  TSq('tax', '🧾', 'Impuestos', 'Declara lo que ganaste. Evadir es un delito: si te auditan, multa y cárcel.'),
-  TSq('biz', '🏭', 'Taller / fábrica', 'Produce cosas. Afectado por aranceles e inflación.', cost: 3000, income: 170, landing: 150),
-  TSq('prop', '🛍️', 'Centro comercial', 'La mayor inversión del tablero.', cost: 8000, income: 280, landing: 640),
+  TSq('biz', '📣', 'Agencia de Marketing', 'Negocio VIP: necesitas 1 punto de Estatus (un smartphone, por ejemplo). Muy volátil.', cost: 3500, income: 150, landing: 200),
+  TSq('prop', '🏝️', 'Cabaña de playa', 'Propiedad de lujo con renta alta.', cost: 6500, income: 220, landing: 520),
+  TSq('tax', '🧾', 'SRI (Impuestos)', 'El SRI cobra impuesto a la renta (y el IVA del 15% va incluido en tus compras). Un Contador Tributario reduce el pago a la mitad. Evadir es un delito.'),
+  TSq('biz', '☕', 'Franquicia de Cafetería', 'Negocio VIP: necesitas 2 puntos de Estatus (smartphone, auto, casa…). Ganancias estables.', cost: 3000, income: 170, landing: 150),
+  TSq('mall', '🛍️', 'Centro comercial', 'Quicentro, Mall del Sol, San Marino: smartphone, auto, departamento o casa. Dan estatus, pero suben tus gastos mensuales.'),
   TSq('event', '🎴', 'Evento', 'Sucede algo del mundo real.'),
-  TSq('bank', '🏛️', 'Cooperativa', 'Otro lugar para ahorrar con interés.'),
+  TSq('bank', '🏛️', 'Cooperativa (Póliza)', 'Póliza de acumulación: ahorro seguro que rinde ≈9% anual.'),
 ];
 
 /// Volatilidad (por mes) de cada negocio según el nombre del cuadrado.
 double _vol(int sq) {
   switch (sq) {
     case 29:
-      return 0.45;
+      return 0.40;
     case 14:
       return 0.20;
     case 22:
@@ -179,7 +192,14 @@ class TPlayer {
   double stock = 0, crypto = 0; // unidades
   int goods = 0, goodsAge = 0;
   bool car = false;
+  int carKind = 0; // 0 ninguno, 1 usado, 2 nuevo
   int carValue = 0;
+  bool phone = false, depto = false, casa = false;
+  int homeFirst = 0; // 1 = el depto es tu vivienda, 2 = la casa
+  bool accountant = false; // Contador Tributario
+  int poliza = 0; // dinero en póliza de acumulación
+  int suspend = 0; // meses sin cobrar por detención
+  int get status => (phone ? 1 : 0) + carKind + (depto ? 2 : 0) + (casa ? 3 : 0);
   final Set<String> ins = {};
   final List<TLoan> loans = [];
   int jail = 0;
@@ -199,7 +219,7 @@ class TPlayer {
   final List<String> lessons = [];
   TPlayer(this.name, {this.bot = false, this.style = 'equilibrado'});
   int get debt => loans.fold(0, (a, l) => a + l.principal);
-  bool get hasHome => props.any((s) => tSquares[s].name != 'Terreno' && tSquares[s].name != 'Oficinas' && tSquares[s].name != 'Centro comercial');
+  bool get hasHome => homeFirst > 0 || props.any((s) => s == 3 || s == 11 || s == 30);
 }
 
 class TOpt {
@@ -238,6 +258,7 @@ class TGame {
   final Map<int, int> owner = {}; // cuadrado -> jugador
   final Map<int, int> level = {}; // casas/hoteles (0..5)
   final Set<int> mortgaged = {}; // casillas hipotecadas (no cobran renta)
+  final Map<int, int> ads = {}; // negocio -> publicidad (1 redes, 2 radio/TV)
   int pot = 0; // fondo común (impuestos y multas)
   TPlayer? _creditor;
 
@@ -294,8 +315,23 @@ class TGame {
     var r = tSquares[sq].landing * tRentMult[lvl];
     if (lvl == 0 && ownsGroup(o, sq)) r *= 2;
     if (pandemic > 0 && tSquares[sq].kind == 'biz') r *= 0.5;
+    r *= adsMult(sq);
     return r.round();
   }
+
+  int homeValue(int price) => (price * 0.9 * re).round();
+
+  int carCost(TPlayer p) => p.carKind == 2 ? tCarCostNew : tCarCost;
+  int vipNeed(int sq) => sq == 32 ? 2 : (sq == 29 ? 1 : 0);
+  int adsMult(int sq) => (ads[sq] ?? 0) == 2 ? 3 : ((ads[sq] ?? 0) == 1 ? 2 : 1);
+  int rentalIncome(TPlayer p) {
+    var v = 0;
+    if (p.depto && p.homeFirst != 1) v += 260;
+    if (p.casa && p.homeFirst != 2) v += 480;
+    return v;
+  }
+
+  int staffCount(TPlayer p) => p.biz.values.fold(0, (a, b) => a + b);
 
   int netWorth(TPlayer p) {
     var v = p.cash + p.savings - p.debt;
@@ -305,8 +341,10 @@ class TGame {
     for (final s in p.biz.keys) {
       v += bizValue(p, s);
     }
-    v += (p.stock * stockPx).round() + (p.crypto * cryptoPx).round() + p.goods;
+    v += (p.stock * stockPx).round() + (p.crypto * cryptoPx).round() + p.goods + p.poliza;
     if (p.car) v += p.carValue;
+    if (p.depto) v += homeValue(tDepto);
+    if (p.casa) v += homeValue(tCasa);
     return v;
   }
 
@@ -327,6 +365,7 @@ class TGame {
   int taxDue(TPlayer p) {
     var d = (p.taxBase * tTaxRate).round();
     if (p.employed && (p.ins.contains('salud') || p.edu > 0)) d = (d * 0.8).round();
+    if (p.accountant) d = (d / 2).round();
     return d;
   }
 
@@ -334,7 +373,9 @@ class TGame {
 
   int expenseNow(TPlayer p) {
     var e = ((tFood + tServices) * infl).round();
-    e += p.car ? tCarCost : tTransport;
+    e += p.car ? carCost(p) : tTransport;
+    if (p.phone) e += tPhonePlan;
+    e += staffCount(p) * tStaffWage;
     if (!p.hasHome) e += tRent;
     for (final i in p.ins) {
       e += prem(p, i);
@@ -343,7 +384,7 @@ class TGame {
   }
 
   int passiveNow(TPlayer p) {
-    var v = (p.savings * 0.015).round();
+    var v = (p.savings * tSaveRate).round() + (p.poliza * tPolizaRate).round() + rentalIncome(p);
     for (final s in p.props) {
       v += _propIncome(p, s);
     }
@@ -369,6 +410,7 @@ class TGame {
     v *= 1 + 0.1 * p.edu;
     if (bigSales > 0) v *= 1.4;
     if (badSales > 0) v *= 0.6;
+    if ((ads[s] ?? 0) == 2) v += tAdsMediaMonthly;
     return v.round();
   }
 
@@ -389,7 +431,10 @@ class TGame {
   /// Repite una acción registrada. Devuelve false si no era válida.
   bool apply(String a) {
     if (a == 'r') return rollRole();
-    if (a.startsWith('r:')) return chooseRole(a.substring(2));
+    if (a.startsWith('r:')) {
+      final parts = a.split(':');
+      return chooseRole(parts[1], parts.length > 2 ? int.parse(parts[2]) : 0);
+    }
     if (a == 'roll') return roll();
     if (a == 'j') return payJail();
     if (a.startsWith('m:')) return move(a.substring(2));
@@ -417,6 +462,12 @@ class TGame {
       need -= x;
       if (note) _say('🏦 Usaste ${tMoney(x)} de tus ahorros para pagar $why.');
     }
+    if (need > 0 && p.poliza > 0) {
+      final x = min(need, p.poliza);
+      p.poliza -= x;
+      need -= x;
+      if (note) _say('🏛️ Rescataste ${tMoney(x)} de tu póliza para pagar $why.');
+    }
     if (need > 0 && p.stock > 0) {
       final val = (p.stock * stockPx).round();
       final x = min(need, val);
@@ -440,7 +491,8 @@ class TGame {
       _say('📦 Remataste mercadería por ${tMoney(x)}.');
     }
     if (need > 0) {
-      if (p.debt + need > 6000 || netWorth(p) - need < -2500) {
+      final secured = p.loans.where((l) => l.kind == 'vivienda').fold<int>(0, (a, l) => a + l.principal);
+      if (p.debt - secured + need > 6000 || netWorth(p) - need < -2500) {
         _bankrupt(p);
         return false;
       }
@@ -472,6 +524,7 @@ class TGame {
       } else {
         owner.remove(k);
         level.remove(k);
+        ads.remove(k);
       }
     }
     if (cr != null && cr != p) _say('🏚️ Sus propiedades pasan a ${cr.name}, que era su acreedor.');
@@ -481,7 +534,14 @@ class TGame {
     p.crypto = 0;
     p.goods = 0;
     p.car = false;
+    p.carKind = 0;
     p.carValue = 0;
+    p.phone = false;
+    p.depto = false;
+    p.casa = false;
+    p.homeFirst = 0;
+    p.poliza = 0;
+    p.suspend = 0;
     p.loans.clear();
     p.employed = false;
     p.credit = 300;
@@ -497,7 +557,13 @@ class TGame {
   // ------------------------------------------------------------------
   // Dados y movimiento
   // ------------------------------------------------------------------
-  /// Al empezar: un dado decide el rol (lo usan los robots). 1-3 = empleado, 4-6 = emprendedor.
+  /// Crédito inicial que elige un robot según su estilo.
+  int _botCredit(TPlayer p, String role) {
+    if (role == 'emp') return p.style == 'ahorrador' ? 0 : (p.style == 'arriesgado' ? 1500 : 500);
+    return p.style == 'ahorrador' ? 1000 : (p.style == 'arriesgado' ? 5000 : 2500);
+  }
+
+  /// Al empezar: los robots eligen su rol al azar.
   bool rollRole() {
     if (phase != 'setup') return false;
     _rec('r');
@@ -505,32 +571,43 @@ class TGame {
     me.roleDie = d;
     d1 = d;
     d2 = 0;
-    _setRole(d <= 3 ? 'emp' : 'ent', 'sacó $d');
+    final role = d <= 3 ? 'emp' : 'ent';
+    _setRole(role, 'eligió', _botCredit(me, role));
     return true;
   }
 
-  /// Un jugador humano elige su rol: 'emp' (empleado) o 'ent' (emprendedor).
-  bool chooseRole(String role) {
+  /// Un jugador humano elige su rol ('emp' o 'ent') y cuánto crédito inicial toma (0 = ninguno).
+  bool chooseRole(String role, [int credit = 0]) {
     if (phase != 'setup' || (role != 'emp' && role != 'ent')) return false;
-    _rec('r:$role');
+    final maxC = role == 'emp' ? 1500 : 5000;
+    if (credit < 0 || credit > maxC) return false;
+    _rec('r:$role:$credit');
     me.roleDie = 0;
     d1 = 0;
     d2 = 0;
-    _setRole(role, 'eligió');
+    _setRole(role, 'eligió', credit);
     return true;
   }
 
-  void _setRole(String role, String how) {
+  void _setRole(String role, String how, int credit) {
     final p = me;
     if (role == 'emp') {
       p.role = 'emp';
       p.employed = true;
-      _say('💼 ${p.name} $how: ¡EMPLEADO! Tiene trabajo, pero sin dinero: cobrará al pasar por la salida (en un mes).');
+      _say('💼 ${p.name} $how: ¡EMPLEADO! Cobrará el sueldo básico de ${tMoney(tSalary)} (menos IESS) al pasar por la salida (en un mes).');
+      if (credit > 0) {
+        p.cash += credit;
+        p.loans.add(TLoan(credit, 0.16 / 12, 'consumo'));
+        _say('💳 Tomó un crédito de consumo de ${tMoney(credit)} al 16% anual.');
+      }
     } else {
       p.role = 'ent';
-      p.cash = 1500;
-      p.loans.add(TLoan(1500, 0.025, 'banco'));
-      _say('🚀 ${p.name} $how: ¡EMPRENDEDOR! Pidió un crédito de ${tMoney(1500)} al banco para empezar: tiene dinero, pero también una deuda.');
+      _say('🚀 ${p.name} $how: ¡EMPRENDEDOR! Sin sueldo fijo: vivirá de sus negocios.');
+      if (credit > 0) {
+        p.cash += credit;
+        p.loans.add(TLoan(credit, 0.10 / 12, 'microcrédito'));
+        _say('💳 Tomó un microcrédito productivo de ${tMoney(credit)} al 10% anual.');
+      }
     }
     p.history
       ..clear()
@@ -594,7 +671,7 @@ class TGame {
       p.dbl++;
       if (p.dbl >= 3) {
         _say('🎲 ¡Tercer doble seguido! ${p.name} va directo a la cárcel.');
-        _goJail(p, 'Tres dobles seguidos levantan sospechas.');
+        _goJail(p, 'dobles');
         phase = 'decide';
         return true;
       }
@@ -634,10 +711,16 @@ class TGame {
     p.laps++;
     p.report.clear();
     var salary = 0;
-    if (p.employed) {
-      salary = ((tSalary * (1 + 0.2 * p.edu)) + p.bonusSalary).round();
+    final suspended = p.suspend > 0;
+    if (suspended) p.suspend--;
+    if (p.employed && suspended) {
+      p.report.add('⚖️ Suspendido por la detención: este mes no cobras sueldo.');
+    } else if (p.employed) {
+      final gross = ((tSalary * (1 + 0.2 * p.edu)) + p.bonusSalary).round();
+      final iess = (gross * tIess).round();
+      salary = gross - iess;
       _income(p, salary);
-      p.report.add('💼 Sueldo: +${tMoney(salary)}');
+      p.report.add('💼 Sueldo: ${tMoney(gross)} · IESS 9,45%: -${tMoney(iess)} = +${tMoney(salary)}');
     } else if (p.biz.isEmpty) {
       _income(p, tSubsidy);
       p.report.add('🪙 Subsidio de desempleo: +${tMoney(tSubsidy)} (consigue un empleo en 💼 o abre un negocio)');
@@ -648,17 +731,32 @@ class TGame {
       passive += r;
       p.report.add('${tSquares[s].emoji} Renta de ${tSquares[s].name}: +${tMoney(r)}');
     }
+    final rental = rentalIncome(p);
+    if (rental > 0) {
+      passive += rental;
+      p.report.add('🏘️ Renta de tu ${p.depto && p.homeFirst != 1 ? 'departamento' : 'casa'} del centro comercial: +${tMoney(rental)}');
+    }
     for (final s in p.biz.keys) {
+      if (suspended && p.role == 'ent') {
+        p.report.add('${tSquares[s].emoji} ${tSquares[s].name}: \$0 (detención: el negocio no produce)');
+        continue;
+      }
       final base = _bizBase(p, s);
       final net = max(-(tSquares[s].income * 0.4), base * (1 + _vol(s) * _z())).round();
       passive += net;
       p.report.add('${tSquares[s].emoji} ${tSquares[s].name}: ${net >= 0 ? '+' : ''}${tMoney(net)}');
     }
     if (p.savings > 0) {
-      final i = (p.savings * 0.015).round();
+      final i = max(1, (p.savings * tSaveRate).round());
       p.savings += i;
       passive += i;
-      p.report.add('🏦 Intereses de ahorro: +${tMoney(i)}');
+      p.report.add('🏦 Intereses del banco (7% anual): +${tMoney(i)}');
+    }
+    if (p.poliza > 0) {
+      final i = max(1, (p.poliza * tPolizaRate).round());
+      p.poliza += i;
+      passive += i;
+      p.report.add('🏛️ Póliza de acumulación (9% anual): +${tMoney(i)}');
     }
     p.cash += passive;
     p.taxBase += max(0, passive);
@@ -668,12 +766,22 @@ class TGame {
     final food = ((tFood + tServices) * infl).round();
     out += food;
     p.report.add('🍲 Alimentación y servicios: -${tMoney(food)}');
-    final tr = p.car ? tCarCost : tTransport;
+    final tr = p.car ? carCost(p) : tTransport;
     out += tr;
-    p.report.add('${p.car ? '🚗 Auto (combustible/mantenimiento)' : '🚌 Transporte'}: -${tMoney(tr)}');
+    p.report.add('${p.car ? '🚗 Auto (gasolina, matrícula, mantenimiento)' : '🚌 Transporte'}: -${tMoney(tr)}');
+    if (p.phone) {
+      out += tPhonePlan;
+      p.report.add('📱 Plan del smartphone: -${tMoney(tPhonePlan)}');
+    }
+    final staff = staffCount(p);
+    if (staff > 0) {
+      final w = staff * tStaffWage;
+      out += w;
+      p.report.add('🧑‍💼 $staff empleado(s) (sueldo + décimos + IESS): -${tMoney(w)}');
+    }
     if (!p.hasHome) {
       out += tRent;
-      p.report.add('🏘️ Arriendo: -${tMoney(tRent)} (compra casa o depto y no pagarás)');
+      p.report.add('🏘️ Arriendo: -${tMoney(tRent)} (con vivienda propia no pagarás arriendo)');
     }
     for (final i in p.ins) {
       out += prem(p, i);
@@ -689,6 +797,7 @@ class TGame {
     }
     p.expenses = out;
     if (p.car) p.carValue = (p.carValue * 0.985).round();
+    if (p.car && p.carValue <= 0) p.car = false;
     if (p.goods > 0) {
       p.goodsAge++;
       if (p.goodsAge >= 2) {
@@ -791,7 +900,10 @@ class TGame {
         _say('⛓️ Solo de visita en la cárcel.');
         break;
       case 'gojail':
-        _goJail(p, 'Evadir la ley tiene consecuencias.');
+        _goJail(p, 'general');
+        break;
+      case 'mall':
+        _mallPending(p, carsOnly: false);
         break;
       case 'event':
         _drawEvent(p);
@@ -820,10 +932,13 @@ class TGame {
         }
         break;
       case 'car':
-        _carPending(p);
+        _mallPending(p, carsOnly: true);
         break;
       case 'stock':
       case 'crypto':
+        _marketDie(s.kind);
+        _menuPending(p, s.kind);
+        break;
       case 'bank':
       case 'loan':
       case 'ins':
@@ -836,53 +951,151 @@ class TGame {
     }
   }
 
+  /// Detención: la tarjeta del rol muestra el motivo y la multa (cada rol tiene su reverso).
+  /// [why]: 'general' | 'tax' (evasión al SRI) | 'dobles'.
   void _goJail(TPlayer p, String why) {
     p.pos = 9;
-    p.jail = 3;
+    p.jail = 0;
     p.dbl = 0;
-    _say('🚔 ¡${p.name} va a la cárcel! Para salir: paga ${tMoney(tJailFee)} o saca dobles (3 intentos). $why');
-    p.lessons.add('Pasaste por la cárcel: $why');
+    p.skip = 2;
+    p.suspend = 2;
     pending = null;
+    if (p.role == 'emp') {
+      final motives = [
+        'Juicio de alimentos por retraso en pensiones.',
+        'Detención por conducir en estado etílico (infracción grave de tránsito).',
+      ];
+      final motive = why == 'dobles' ? 'Sospechas por movimientos raros en tus cuentas.' : motives[rng.nextInt(motives.length)];
+      const lawyer = 120;
+      const fine = 250;
+      _say('🚔 ¡${p.name} es detenido! $motive Pierde 2 turnos y paga multa de ${tMoney(fine)} + abogado ${tMoney(lawyer)}.');
+      p.lessons.add('Detención: $motive Un solo error legal puede costarte meses de sueldo y dinero.');
+      _pay(p, fine + lawyer, 'la multa y el abogado');
+      pot += fine;
+      pending = TPending('jailemp', '⛓️ Detención (reverso de tu tarjeta: Empleado)',
+          '📋 Motivo: $motive
+
+⚖️ Penalidad: pierdes 2 turnos (2 meses sin cobrar sueldo por suspensión laboral), multa fija de ${tMoney(fine)} y honorarios de abogado de ${tMoney(lawyer)}.',
+          [const TOpt('end', 'Entendido')],
+          lesson: 'Un empleado depende de su sueldo: una suspensión laboral corta el ingreso. Un seguro legal y buenas decisiones te protegen.');
+    } else {
+      final motives = [
+        'Clausura y detención por evasión tributaria al SRI / no emisión de facturas.',
+        'Demanda laboral por no afiliar a tus empleados al IESS.',
+      ];
+      final motive = why == 'tax' ? motives[0] : (why == 'dobles' ? 'Sospechas por movimientos raros en tus cuentas.' : motives[rng.nextInt(motives.length)]);
+      final nw = max(0, netWorth(p));
+      final fine = (nw * 0.2).round();
+      _say('🚔 ¡${p.name} es detenido! $motive Pierde 2 turnos y sus negocios no producen mientras tanto.');
+      p.lessons.add('Detención: $motive Emitir facturas y afiliar al IESS es obligatorio y te evita clausuras.');
+      pending = TPending('jailent', '⛓️ Detención (reverso de tu tarjeta: Emprendedor)',
+          '📋 Motivo: $motive
+
+⚖️ Penalidad: pierdes 2 turnos y tus negocios no producen ingresos mientras estás detenido.
+
+'
+          'Elige:
+• Cumplir y pagar la multa del SRI: 20% de tu patrimonio (${tMoney(fine)}).
+• Pagar la fianza de ${tMoney(tBail)} y salir ya: sigues jugando y tus negocios siguen produciendo.',
+          [
+            TOpt('jbail', '💵 Pagar fianza (${tMoney(tBail)}) y salir ya', enabled: p.cash >= tBail),
+            TOpt('end', '⏳ Cumplir la detención (multa ${tMoney(fine)})'),
+          ],
+          lesson: 'Cumplir con el SRI y el IESS cuesta menos que una clausura: sin facturas y sin afiliar empleados, el negocio se detiene.');
+    }
   }
 
   void _taxLanding(TPlayer p) {
     final due = taxDue(p);
     final ded = p.employed && (p.ins.contains('salud') || p.edu > 0);
+    final cont = !p.accountant ? [TOpt('contador', '🧮 Contratar Contador Tributario (${tMoney(tContador)}): pagas la mitad siempre', enabled: p.cash >= tContador)] : <TOpt>[];
     if (due <= 0) {
-      _say('🧾 No tienes ingresos que declarar. Nada que pagar.');
+      if (!p.accountant) {
+        pending = TPending('tax', '🧾 SRI',
+            'No tienes ingresos que declarar por ahora.\n\nUn Contador Tributario (${tMoney(tContador)}, pago único) deduce tus gastos personales y reduce a la mitad el impuesto a la renta.',
+            [...cont, const TOpt('end', 'Seguir')],
+            lesson: 'El IVA (15%) ya va incluido en tus compras; el impuesto a la renta se paga sobre lo que ganas. Un contador ayuda a pagar lo justo.');
+      } else {
+        _say('🧾 No tienes ingresos que declarar. Nada que pagar.');
+      }
       p.taxBase = 0;
       return;
     }
     if (p.employed) {
       pending = TPending('tax', '🧾 Declaración de impuestos',
           'Desde la última declaración ganaste ${tMoney(p.taxBase)}. El impuesto es ${tMoney(due)} (15%${ded ? ', con 20% de deducción por tu seguro de salud o estudios' : ''}).\n\n'
-          'Como empleado, tu empresa ya reportó tu sueldo: solo puedes pagar todo.',
-          [TOpt('taxfull', '✅ Pagar (${tMoney(due)})')],
+          '${p.accountant ? '🧮 Tu contador redujo el pago a la mitad.\n' : ''}Como empleado, tu empresa retuvo el impuesto de tu sueldo: solo puedes pagar todo.',
+          [TOpt('taxfull', '✅ Pagar (${tMoney(due)})'), ...cont],
           lesson: 'Los gastos de salud y educación pueden deducirse legalmente: ¡es la forma correcta de pagar menos!');
       return;
     }
     pending = TPending('tax', '🧾 Declaración de impuestos',
-        'Desde la última declaración ganaste ${tMoney(p.taxBase)}. El impuesto es ${tMoney(due)} (15%).\n\n'
+        'Desde la última declaración ganaste ${tMoney(p.taxBase)}. El impuesto a la renta es ${tMoney(due)} (15%${p.accountant ? ', ya con la rebaja de tu contador' : ''}).\n\n'
         '• Declarar todo: pagas ${tMoney(due)}.\n'
         '• Declarar la mitad: pagas ${tMoney((due / 2).round())}, pero si te auditan (35%) pagas el triple de lo evadido y puedes ir a la cárcel.\n\n⚠️ Evadir impuestos es un delito.',
-        [TOpt('taxfull', '✅ Declarar todo (${tMoney(due)})'), TOpt('taxhalf', '🙈 Declarar la mitad (${tMoney((due / 2).round())})')],
+        [TOpt('taxfull', '✅ Declarar todo (${tMoney(due)})'), TOpt('taxhalf', '🙈 Declarar la mitad (${tMoney((due / 2).round())})'), ...cont],
         lesson: 'Los impuestos financian servicios públicos. Evadir es un delito con multa y cárcel.');
   }
 
-  void _carPending(TPlayer p) {
+  /// Dado de mercado al caer en Bolsa o Cripto: 4-6 sube 50%, 1-3 baja 40%.
+  void _marketDie(String kind) {
+    final d = rng.nextInt(6) + 1;
+    final up = d >= 4;
+    final name = kind == 'stock' ? 'las acciones' : 'las criptomonedas';
+    if (kind == 'stock') {
+      stockPx = max(10, stockPx * (up ? 1.5 : 0.6));
+    } else {
+      cryptoPx = max(2, cryptoPx * (up ? 1.5 : 0.6));
+    }
+    _say('🎲 Dado de mercado: sacaste $d → ${up ? '¡$name suben 50%!' : '$name bajan 40%.'}');
+  }
+
+  String _carName(int k) => k == 2 ? 'auto nuevo' : 'auto usado';
+
+  /// Catálogo del centro comercial (o solo autos en el concesionario).
+  void _mallPending(TPlayer p, {required bool carsOnly}) {
     final opts = <TOpt>[];
-    String text;
+    final text = StringBuffer();
+    text.write('💵 Efectivo: ${tMoney(p.cash)} · ⭐ Estatus: ${p.status}\n');
+    text.write('Los precios incluyen IVA (15%). Cada compra da puntos de ESTATUS (necesarios para los negocios VIP), pero sube tus gastos.\n');
+    String fin(int price) => '🏦 Financiado (entrada ${tMoney((price * 0.2).round())})';
+    bool canFin(int price) => p.cash >= (price * 0.2).round() && p.noLoan == 0;
+    if (!carsOnly) {
+      if (!p.phone) {
+        text.write('\n📱 Smartphone ${tMoney(tPhonePrice)}: +1 estatus, plan ${tMoney(tPhonePlan)}/mes.');
+        opts.add(TOpt('mall_phone', '📱 Comprar smartphone (${tMoney(tPhonePrice)})', enabled: p.cash >= tPhonePrice));
+      } else {
+        text.write('\n📱 Ya tienes smartphone.');
+      }
+    }
     if (p.car) {
-      text = 'Tu auto vale ${tMoney(p.carValue)} (pierde valor cada mes y cuesta ${tMoney(tCarCost)} mensuales).';
+      text.write('\n🚗 Tu ${_carName(p.carKind)} vale ${tMoney(p.carValue)} (cuesta ${tMoney(carCost(p))} al mes).');
       opts.add(TOpt('sellcar', '💸 Vender el auto (${tMoney(p.carValue)})'));
     } else {
-      text = 'Un auto cuesta ${tMoney(tCarPrice)}. Te da felicidad, pero pierde valor y suma gastos mensuales.';
-      opts.add(TOpt('buycar', '🚗 Comprar al contado (${tMoney(tCarPrice)})', enabled: p.cash >= tCarPrice));
-      final down = (tCarPrice * 0.2).round();
-      opts.add(TOpt('fincar', '🏦 Financiado (entrada ${tMoney(down)})', enabled: p.cash >= down && p.noLoan == 0));
+      text.write('\n🚗 Auto usado ${tMoney(tCarUsed)} (+1 estatus, ${tMoney(tCarCost)}/mes) · Auto nuevo ${tMoney(tCarNew)} (+2 estatus, ${tMoney(tCarCostNew)}/mes).');
+      opts.add(TOpt('mall_car1', '🚗 Auto usado al contado (${tMoney(tCarUsed)})', enabled: p.cash >= tCarUsed));
+      opts.add(TOpt('mall_car1f', '🚗 Auto usado ${fin(tCarUsed)}', enabled: canFin(tCarUsed)));
+      opts.add(TOpt('mall_car2', '🚘 Auto nuevo al contado (${tMoney(tCarNew)})', enabled: p.cash >= tCarNew));
+      opts.add(TOpt('mall_car2f', '🚘 Auto nuevo ${fin(tCarNew)}', enabled: canFin(tCarNew)));
     }
-    opts.add(const TOpt('end', 'Seguir'));
-    pending = TPending('car', '🚗 Auto', text, opts, lesson: 'Un auto es un gasto, no una inversión: pierde valor.');
+    if (!carsOnly) {
+      text.write('\n🏢 Departamento ${tMoney(tDepto)} (+2 estatus) · 🏡 Casa ${tMoney(tCasa)} (+3 estatus). Tu primera vivienda elimina el arriendo; la segunda se renta y te da ingresos.');
+      if (!p.depto) {
+        opts.add(TOpt('mall_dep', '🏢 Departamento al contado (${tMoney(tDepto)})', enabled: p.cash >= tDepto));
+        opts.add(TOpt('mall_depf', '🏢 Departamento ${fin(tDepto)}', enabled: canFin(tDepto)));
+      } else {
+        opts.add(TOpt('mall_sdep', '💸 Vender departamento (${tMoney(homeValue(tDepto))})'));
+      }
+      if (!p.casa) {
+        opts.add(TOpt('mall_casa', '🏡 Casa al contado (${tMoney(tCasa)})', enabled: p.cash >= tCasa));
+        opts.add(TOpt('mall_casaf', '🏡 Casa ${fin(tCasa)}', enabled: canFin(tCasa)));
+      } else {
+        opts.add(TOpt('mall_scasa', '💸 Vender casa (${tMoney(homeValue(tCasa))})'));
+      }
+    }
+    opts.add(const TOpt('end', 'Solo mirar, seguir'));
+    pending = TPending('mall', '${tSquares[p.pos].emoji} ${tSquares[p.pos].name}', text.toString(), opts,
+        lesson: 'Un auto o un teléfono caro dan estatus, pero son GASTOS: pierden valor y cuestan cada mes. Una casa propia te libera del arriendo.');
   }
 
   void _menuPending(TPlayer p, String kind) {
@@ -891,14 +1104,21 @@ class TGame {
     String? lesson;
     switch (kind) {
       case 'bank':
-        title = '🏦 ${tSquares[p.pos].name}';
-        text = 'Efectivo: ${tMoney(p.cash)} · Ahorros: ${tMoney(p.savings)} (1,5% mensual).';
+        title = '${tSquares[p.pos].emoji} ${tSquares[p.pos].name}';
+        final pol = p.pos == 35;
+        text = pol
+            ? 'Efectivo: ${tMoney(p.cash)} · En póliza: ${tMoney(p.poliza)} (≈9% anual).'
+            : 'Efectivo: ${tMoney(p.cash)} · Ahorros: ${tMoney(p.savings)} (≈7% anual).';
         lesson = 'Pagarte primero: ahorra antes de gastar. El ahorro te salva de préstamos caros.';
         for (final pc in [25, 50, 100]) {
           final amt = (p.cash * pc / 100).floor();
-          opts.add(TOpt('dep$pc', '⬇️ Depositar $pc% (${tMoney(amt)})', enabled: amt > 0));
+          opts.add(TOpt('${pol ? 'pdep' : 'dep'}$pc', '⬇️ Depositar $pc% (${tMoney(amt)})', enabled: amt > 0));
         }
-        opts.add(TOpt('wd', '⬆️ Retirar todo (${tMoney(p.savings)})', enabled: p.savings > 0));
+        if (pol) {
+          opts.add(TOpt('pwd', '⬆️ Retirar la póliza (${tMoney(p.poliza)})', enabled: p.poliza > 0));
+        } else {
+          opts.add(TOpt('wd', '⬆️ Retirar todo (${tMoney(p.savings)})', enabled: p.savings > 0));
+        }
         for (var i = 0; i < p.loans.length; i++) {
           final l = p.loans[i];
           final amt = min(l.principal, p.cash);
@@ -957,11 +1177,13 @@ class TGame {
     if (o == null) {
       final pr = price(p, p.pos);
       final down = (pr * downRate(p, p.pos)).round();
+      final vip = vipNeed(p.pos);
+      final vipOk = p.status >= vip;
       pending = TPending('buy', '${s.emoji} ${s.name}',
-          '${s.desc}\n\nPrecio: ${tMoney(pr)}${pr < s.cost ? ' (¡15% de descuento por ser emprendedor!)' : ''} · te dará ≈${tMoney(s.income)} cada mes · si otro jugador cae aquí, te paga ${tMoney(s.landing)}.',
+          '${s.desc}${vip > 0 ? '\n⭐ Estatus necesario: $vip (tú tienes ${p.status})${vipOk ? ' ✅' : ' ❌ — compra un smartphone, auto o casa en el 🛍️ centro comercial'}' : ''}\n\nPrecio: ${tMoney(pr)}${pr < s.cost ? ' (¡15% de descuento por ser emprendedor!)' : ''} · te dará ≈${tMoney(s.income)} cada mes · si otro jugador cae aquí, te paga ${tMoney(s.landing)}.',
           [
-            TOpt('buy', '💵 Comprar al contado (${tMoney(pr)})', enabled: p.cash >= pr),
-            TOpt('mort', '🏦 Comprar con crédito (entrada ${tMoney(down)}, ${(downRate(p, p.pos) * 100).round()}%)', enabled: p.cash >= down && p.noLoan == 0),
+            TOpt('buy', '💵 Comprar al contado (${tMoney(pr)})', enabled: vipOk && p.cash >= pr),
+            TOpt('mort', '🏦 Comprar con crédito (entrada ${tMoney(down)}, ${(downRate(p, p.pos) * 100).round()}%)', enabled: vipOk && p.cash >= down && p.noLoan == 0),
             const TOpt('end', 'No comprar'),
           ],
           lesson: s.kind == 'prop'
@@ -985,7 +1207,11 @@ class TGame {
       if (s.kind == 'biz') {
         final st = p.biz[sq] ?? 0;
         text += '\nEmpleados: $st/2.';
-        opts.add(TOpt('hire', '🧑‍💼 Contratar empleado (${tMoney(tStaffCost)}) → +${tMoney(tStaffGain)} al mes', enabled: st < 2 && p.cash >= tStaffCost));
+        opts.add(TOpt('hire', '🧑‍💼 Contratar empleado (${tMoney(tStaffCost)}): +${tMoney(tStaffGain)} al mes, pero sueldo+décimos+IESS ${tMoney(tStaffWage)}/mes', enabled: st < 2 && p.cash >= tStaffCost));
+        final ad = ads[sq] ?? 0;
+        text += '\nPublicidad: ${ad == 0 ? 'ninguna' : (ad == 1 ? 'redes sociales (cobro x2)' : 'radio/TV nacional (cobro x3)')}.';
+        if (ad < 1) opts.add(TOpt('ads1', '📱 Campaña en redes sociales / TikTok Ads (${tMoney(tAdsSocial)}): duplica el cobro a quien caiga aquí', enabled: p.cash >= tAdsSocial));
+        if (ad < 2) opts.add(TOpt('ads2', '📺 Radio / TV nacional (${tMoney(tAdsMedia)}): triplica el cobro y suma ${tMoney(tAdsMediaMonthly)}/mes', enabled: p.cash >= tAdsMedia));
       }
       if (lvl < 5) {
         opts.add(TOpt('build', '${lvl == 4 ? '🏨 Construir hotel/cadena' : '🏠 Construir casa/sucursal ${lvl + 1}'} (${tMoney(buildCost(sq))}) → renta ${tMoney((s.landing * tRentMult[lvl + 1]).round())}',
@@ -1151,6 +1377,12 @@ class TGame {
     final p = me;
     if (id == 'end') {
       _rec('c:end');
+      if (pd.kind == 'jailent') {
+        final fine = (max(0, netWorth(p)) * 0.2).round();
+        _say('⚖️ ${p.name} cumple la detención y paga la multa del SRI: ${tMoney(fine)}.');
+        _pay(p, fine, 'la multa del SRI');
+        pot += fine;
+      }
       pending = null;
       return true;
     }
@@ -1158,6 +1390,7 @@ class TGame {
     if (opt.isEmpty || !opt.first.enabled) return false;
     _rec('c:$id');
     var keep = false; // el menú sigue abierto
+    var retax = false;
     final sq = tSquares[p.pos];
     switch (id) {
       case 'job':
@@ -1219,7 +1452,103 @@ class TGame {
         p.cash += p.carValue;
         _say('🚗 Vendiste el auto por ${tMoney(p.carValue)}.');
         p.car = false;
+        p.carKind = 0;
         p.carValue = 0;
+        break;
+      case 'mall_phone':
+        p.cash -= tPhonePrice;
+        p.phone = true;
+        p.joy += 1;
+        _say('📱 Compraste un smartphone (incluye IVA ${tMoney((tPhonePrice * 0.15 / 1.15).round())}): +1 estatus. Plan: ${tMoney(tPhonePlan)}/mes.');
+        break;
+      case 'mall_car1':
+      case 'mall_car2':
+      case 'mall_car1f':
+      case 'mall_car2f':
+        final kind = id.startsWith('mall_car2') ? 2 : 1;
+        final price = kind == 2 ? tCarNew : tCarUsed;
+        final fin = id.endsWith('f');
+        final down = fin ? (price * 0.2).round() : price;
+        p.cash -= down;
+        if (fin) p.loans.add(TLoan(price - down, 0.12 / 12, 'banco'));
+        p.car = true;
+        p.carKind = kind;
+        p.carValue = price;
+        p.joy += 2;
+        _say('🚗 Compraste un ${_carName(kind)}${fin ? ' financiado (entrada ${tMoney(down)}, deuda ${tMoney(price - down)})' : ''}. +${kind} estatus y ${tMoney(carCost(p))} de gastos al mes.');
+        break;
+      case 'mall_dep':
+      case 'mall_depf':
+      case 'mall_casa':
+      case 'mall_casaf':
+        final isCasa = id.startsWith('mall_casa');
+        final hp = isCasa ? tCasa : tDepto;
+        final hfin = id.endsWith('f');
+        final hdown = hfin ? (hp * 0.2).round() : hp;
+        p.cash -= hdown;
+        if (hfin) p.loans.add(TLoan(hp - hdown, 0.095 / 12, 'vivienda', sq: isCasa ? 101 : 100));
+        if (isCasa) {
+          p.casa = true;
+        } else {
+          p.depto = true;
+        }
+        final first = p.homeFirst == 0;
+        if (first) p.homeFirst = isCasa ? 2 : 1;
+        p.joy += 3;
+        _say('${isCasa ? '🏡' : '🏢'} Compraste ${isCasa ? 'una casa' : 'un departamento'}${hfin ? ' con hipoteca (entrada ${tMoney(hdown)}, deuda ${tMoney(hp - hdown)})' : ''}. '
+            '${first ? 'Es tu vivienda: ¡ya no pagas arriendo!' : 'Lo rentas: ${tMoney(isCasa ? 480 : 260)} al mes.'} +${isCasa ? 3 : 2} estatus.');
+        break;
+      case 'mall_sdep':
+      case 'mall_scasa':
+        final sc = id == 'mall_scasa';
+        final val = homeValue(sc ? tCasa : tDepto);
+        var got = val;
+        for (final l in p.loans.where((l) => l.sq == (sc ? 101 : 100)).toList()) {
+          got -= l.principal;
+          p.loans.remove(l);
+        }
+        p.cash += got;
+        if (sc) {
+          p.casa = false;
+        } else {
+          p.depto = false;
+        }
+        if (p.homeFirst == (sc ? 2 : 1)) p.homeFirst = sc ? (p.depto ? 1 : 0) : (p.casa ? 2 : 0);
+        _say('💸 Vendiste ${sc ? 'la casa' : 'el departamento'} y recibiste ${tMoney(got)} (tras pagar la hipoteca).');
+        if (p.cash < 0) {
+          final d = -p.cash;
+          p.cash = 0;
+          _pay(p, d, 'la deuda de la venta');
+        }
+        break;
+      case 'jbail':
+        p.cash -= tBail;
+        pot += tBail;
+        p.skip = 0;
+        p.suspend = 0;
+        _say('💵 ${p.name} paga la fianza de ${tMoney(tBail)} y sale de inmediato. Sus negocios siguen produciendo.');
+        break;
+      case 'contador':
+        p.cash -= tContador;
+        p.accountant = true;
+        _say('🧮 Contrataste un Contador Tributario: pagarás la mitad de impuestos.');
+        retax = true;
+        break;
+      case 'ads1':
+        p.cash -= tAdsSocial;
+        ads[p.pos] = 1;
+        _say('📱 Campaña en redes sociales: ahora ${tSquares[p.pos].name} cobra el doble a quien caiga.');
+        break;
+      case 'ads2':
+        p.cash -= tAdsMedia;
+        ads[p.pos] = 2;
+        _say('📺 Campaña en radio y TV nacional: ${tSquares[p.pos].name} cobra el triple y suma ${tMoney(tAdsMediaMonthly)} cada mes.');
+        break;
+      case 'pwd':
+        p.cash += p.poliza;
+        _say('⬆️ Retiraste ${tMoney(p.poliza)} de tu póliza.');
+        p.poliza = 0;
+        keep = true;
         break;
       case 'taxfull':
         final due = taxDue(p);
@@ -1243,7 +1572,7 @@ class TGame {
           pot += fine;
           p.credit = max(300, p.credit - 40);
           p.evaded++;
-          _goJail(p, 'Evadiste impuestos.');
+          _goJail(p, 'tax');
         } else {
           _say('😬 Esta vez no te auditaron… pero evadir es un delito y el riesgo siempre está.');
         }
@@ -1251,7 +1580,7 @@ class TGame {
       case 'hire':
         p.cash -= tStaffCost;
         p.biz[p.pos] = (p.biz[p.pos] ?? 0) + 1;
-        _say('🧑‍💼 Contrataste un empleado en ${sq.name}: ganará ${tMoney(tStaffGain)} más al mes.');
+        _say('🧑‍💼 Contrataste un empleado en ${sq.name}: aporta ${tMoney(tStaffGain)} al mes y cuesta ${tMoney(tStaffWage)} (sueldo, décimos e IESS).');
         break;
       case 'build':
         final lv = (level[p.pos] ?? 0) + 1;
@@ -1320,7 +1649,14 @@ class TGame {
         keep = true;
         break;
       default:
-        if (id.startsWith('dep')) {
+        if (id.startsWith('pdep')) {
+          final pc = int.parse(id.substring(4));
+          final amt = (p.cash * pc / 100).floor();
+          p.cash -= amt;
+          p.poliza += amt;
+          _say('🏛️ Pusiste ${tMoney(amt)} en tu póliza de acumulación.');
+          keep = true;
+        } else if (id.startsWith('dep')) {
           final pc = int.parse(id.substring(3));
           final amt = (p.cash * pc / 100).floor();
           p.cash -= amt;
@@ -1359,11 +1695,13 @@ class TGame {
           keep = true;
         }
     }
+    if (pending != null && !identical(pending, pd) && pending!.kind.startsWith('jail')) return true; // nueva detención
     if (keep) {
       _menuPending(p, tSquares[p.pos].kind);
     } else {
       pending = null;
     }
+    if (retax) _taxLanding(p);
     return true;
   }
 
@@ -1395,6 +1733,7 @@ class TGame {
     p.props.remove(sq);
     p.biz.remove(sq);
     level.remove(sq);
+    ads.remove(sq);
     mortgaged.remove(sq);
     _say('💸 ${p.name} vende ${t.name} y recibe ${tMoney(max(0, v))} (tras pagar su hipoteca).');
   }
@@ -1485,6 +1824,10 @@ class TGame {
       case 'tax':
         v = p.taxBase > 0 ? -15 : 0;
         break;
+      case 'mall':
+      case 'car':
+        v = 0;
+        break;
       case 'health':
       case 'shop':
         v = -8;
@@ -1497,8 +1840,8 @@ class TGame {
         final o = owner[sq];
         if (o == null) {
           final pr = price(p, sq);
-          final canBuy = p.cash - pr >= buffer ~/ 2;
-          final canMort = p.style != 'ahorrador' && p.cash >= pr * downRate(p, sq) + buffer ~/ 2 && p.debt < 5000;
+          final canBuy = p.cash - pr >= buffer ~/ 2 && p.status >= vipNeed(sq);
+          final canMort = p.style != 'ahorrador' && p.status >= vipNeed(sq) && p.cash >= pr * downRate(p, sq) + buffer ~/ 2 && p.debt < 5000;
           v = canBuy ? 60 : (canMort ? 45 : 0);
         } else if (o == ps.indexOf(p)) {
           v = canBuild(p, sq) && p.cash >= buildCost(sq) + buffer ~/ 2 ? 30 : (s.kind == 'biz' && (p.biz[sq] ?? 0) < 2 && p.cash >= tStaffCost + buffer ? 20 : 0);
@@ -1566,9 +1909,16 @@ class TGame {
       case 'import':
         return ok('imp') && p.style == 'arriesgado' && p.cash >= tImportCost + buffer ? 'imp' : 'end';
       case 'tax':
+        if (ok('contador') && p.cash > tContador + buffer + 200 && p.taxBase > 600) return 'contador';
+        if (!ok('taxfull') && !ok('taxhalf')) return 'end';
         return ok('taxhalf') && p.style == 'arriesgado' && rng.nextDouble() < 0.3 ? 'taxhalf' : 'taxfull';
       case 'car':
         return 'end';
+      case 'mall':
+        if (ok('mall_phone') && p.style != 'ahorrador' && p.cash >= tPhonePrice + buffer + 300 && (p.biz.isNotEmpty || p.role == 'ent')) return 'mall_phone';
+        return 'end';
+      case 'jailent':
+        return ok('jbail') && p.cash >= tBail + 200 ? 'jbail' : 'end';
       case 'buy':
         final s = tSquares[p.pos];
         final pr = price(p, p.pos);
@@ -1577,7 +1927,8 @@ class TGame {
         return 'end';
       case 'own':
         if (ok('build') && p.cash >= buildCost(p.pos) + buffer ~/ 2) return 'build';
-        if (ok('hire') && p.cash >= tStaffCost + buffer) return 'hire';
+        if (ok('hire') && p.cash >= tStaffCost + buffer && p.style != 'ahorrador') return 'hire';
+        if (ok('ads1') && p.cash >= tAdsSocial + buffer) return 'ads1';
         return 'end';
       case 'bank':
         if (p.debt > 0 && p.cash > 600) {
@@ -1585,6 +1936,7 @@ class TGame {
             if (ok('rep$i') && p.loans[i].kind != 'hipoteca') return 'rep$i';
           }
         }
+        if (ok('pdep50') && p.cash > buffer + 400) return p.style == 'ahorrador' ? 'pdep50' : 'pdep25';
         if (ok('dep50') && p.cash > buffer + 400) return p.style == 'ahorrador' ? 'dep50' : 'dep25';
         return 'end';
       case 'loan':

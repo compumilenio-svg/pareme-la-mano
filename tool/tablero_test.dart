@@ -1,4 +1,4 @@
-// Pruebas de "Camino a la Libertad Financiera" (tablero con dados).
+// Pruebas de "Magnate" (tablero con dados, Ecuador/USD).
 import 'dart:io';
 import '../lib/tablero/engine.dart';
 
@@ -37,6 +37,8 @@ void invariants(TGame g, String tag) {
     }
     check(g.netWorth(p).abs() < 1000000, '$tag: patrimonio absurdo');
     check(p.jail >= 0 && p.jail <= 3, '$tag: cárcel fuera de rango');
+    check(p.poliza >= 0, '$tag: póliza negativa');
+    check(p.skip >= 0 && p.skip <= 2, '$tag: turnos perdidos fuera de rango');
   }
   for (final e in g.owner.entries) {
     final p = g.ps[e.value];
@@ -91,24 +93,29 @@ void main() {
   }
   check(tSquares[1].kind == 'job', 'el empleo debe estar justo después de la salida');
 
-  // --- Elegir rol
+  // --- Elegir rol y crédito inicial
   {
     final g = mk(1, n: 2, humans: 2);
     check(!g.chooseRole('xx'), 'rol inválido se rechaza');
-    check(g.chooseRole('ent'), 'elegir emprendedor');
+    check(!g.chooseRole('emp', 2000), 'el empleado no puede pedir más de \$1.500');
+    check(!g.chooseRole('ent', 5001), 'el emprendedor no puede pedir más de \$5.000');
+    check(g.chooseRole('ent', 2500), 'elegir emprendedor con microcrédito');
     check(g.me.role == '' && g.cur == 1, 'pasa al siguiente jugador');
-    check(g.chooseRole('emp'), 'elegir empleado');
-    check(g.ps[0].role == 'ent' && g.ps[0].cash == 1500 && g.ps[0].debt == 1500, 'emprendedor elegido: dinero y deuda');
-    check(g.ps[1].role == 'emp' && g.ps[1].employed && g.ps[1].cash == 0, 'empleado elegido: trabajo y sin dinero');
+    check(g.chooseRole('emp', 0), 'elegir empleado sin crédito');
+    check(g.ps[0].role == 'ent' && g.ps[0].cash == 2500 && g.ps[0].debt == 2500 && !g.ps[0].employed, 'emprendedor: microcrédito, sin sueldo');
+    check(g.ps[0].loans.first.rate > 0.0083 && g.ps[0].loans.first.rate < 0.0084, 'microcrédito 10% anual');
+    check(g.ps[1].role == 'emp' && g.ps[1].employed && g.ps[1].cash == 0 && g.ps[1].debt == 0, 'empleado: trabajo, \$0 y sin deuda');
     check(g.phase == 'roll', 'empieza el juego');
     final h = mk(1, n: 2, humans: 2);
     for (final a in g.journal) {
       h.apply(a);
     }
-    check(h.ps[0].role == 'ent' && h.ps[1].role == 'emp', 'el diario reproduce los roles elegidos');
+    check(h.ps[0].role == 'ent' && h.ps[1].role == 'emp' && h.ps[0].cash == 2500, 'el diario reproduce roles y crédito');
+    final e = mk(1, n: 1, humans: 1);
+    check(e.chooseRole('emp', 1500) && e.ps[0].cash == 1500 && e.ps[0].loans.first.rate > 0.0133 && e.ps[0].loans.first.rate < 0.0134, 'crédito de consumo 16% anual');
   }
 
-  // --- Inicio sin dinero
+  // --- Inicio sin dinero (robots eligen rol y crédito)
   {
     final g = mk(1, n: 2, humans: 2);
     check(g.phase == 'setup' && g.round == 1, 'se empieza eligiendo rol');
@@ -119,10 +126,11 @@ void main() {
     check(g.phase == 'roll' && g.cur == 0, 'tras los roles empieza el juego');
     for (final p in g.ps) {
       check(p.role == 'emp' || p.role == 'ent', 'cada jugador tiene rol');
-      if (p.roleDie <= 3) {
-        check(p.role == 'emp' && p.employed && p.cash == 0 && p.debt == 0, 'empleado: con trabajo, sin dinero ni deuda');
+      check(p.cash == p.debt, 'el dinero inicial viene del crédito');
+      if (p.role == 'emp') {
+        check(p.employed && p.debt <= 1500, 'empleado: con trabajo y crédito ≤ 1.500');
       } else {
-        check(p.role == 'ent' && !p.employed && p.cash == 1500 && p.debt == 1500, 'emprendedor: dinero y deuda');
+        check(!p.employed && p.debt <= 5000, 'emprendedor: crédito ≤ 5.000');
       }
     }
     var emps = 0, ents = 0;
@@ -146,9 +154,8 @@ void main() {
   {
     TGame fresh() {
       final g = mk(3, n: 2, humans: 2);
-      while (g.phase == 'setup') {
-        g.rollRole();
-      }
+      g.chooseRole('emp', 0);
+      g.chooseRole('ent', 0);
       g.ps[0].cash = 5000;
       g.ps[1].cash = 5000;
       return g;
@@ -229,27 +236,133 @@ void main() {
     g.move('a');
     check(g.choose('unpledge') && !g.mortgaged.contains(19), 'deshipotecar');
 
-    // Cárcel: ve a la cárcel, y se sale pagando o con dobles
+    // Cárcel con reverso por rol: el empleado paga multa y pierde 2 turnos
     g = fresh();
     g.ps[0].pos = 25;
     g.d1 = 2;
     g.d2 = 0;
     g.phase = 'move';
-    g.move('a');
-    check(g.ps[0].pos == 9 && g.ps[0].jail == 3, 'va a la cárcel');
-    g.phase = 'roll';
-    g.cur = 0;
     final cj = g.ps[0].cash;
-    check(g.payJail() && g.ps[0].jail == 0 && g.ps[0].cash == cj - tJailFee && g.pot >= tJailFee, 'pagar fianza');
-    g.ps[0].jail = 3;
-    var turns = 0;
-    while (g.ps[0].jail > 0 && turns++ < 5) {
+    g.move('a');
+    check(g.ps[0].pos == 9 && g.ps[0].skip == 2, 'el empleado va a la cárcel y pierde 2 turnos');
+    check(g.pending != null && g.pending!.kind == 'jailemp', 'tarjeta de detención del empleado');
+    check(g.ps[0].cash == cj - 250 - 120, 'multa \$250 + abogado \$120 (${g.ps[0].cash})');
+    check(g.ps[0].suspend == 2, 'suspensión de sueldo por 2 meses');
+    g.choose('end');
+    var lost = 0;
+    for (var k = 0; k < 2; k++) {
       g.phase = 'roll';
       g.cur = 0;
       g.roll();
-      if (g.phase == 'move') break;
+      if (g.ps[0].skip < 2 - k) lost++;
     }
-    check(g.ps[0].jail == 0 && turns <= 3, 'se sale de la cárcel en máximo 3 intentos ($turns)');
+    check(lost == 2 && g.ps[0].skip == 0, 'pierde exactamente 2 turnos');
+
+    // El emprendedor elige: fianza \$600 o cumplir (multa 20% del patrimonio)
+    g = fresh();
+    g.cur = 1;
+    g.ps[1].pos = 25;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    final ce = g.ps[1].cash;
+    g.move('a');
+    check(g.pending != null && g.pending!.kind == 'jailent', 'tarjeta de detención del emprendedor');
+    check(g.choose('jbail') && g.ps[1].cash == ce - tBail && g.ps[1].skip == 0, 'fianza: sale de inmediato');
+    g = fresh();
+    g.cur = 1;
+    g.ps[1].pos = 25;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    g.move('a');
+    final nwBefore = g.netWorth(g.ps[1]);
+    final cashBefore = g.ps[1].cash;
+    g.choose('end');
+    check(g.ps[1].skip == 2 && g.ps[1].cash == cashBefore - (nwBefore * 0.2).round(), 'cumplir: multa del 20% del patrimonio y 2 turnos');
+
+    // Mall: smartphone da estatus; negocios VIP lo exigen
+    g = fresh();
+    g.ps[0].pos = 31;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    g.move('a');
+    check(g.pending != null && g.pending!.kind == 'mall', 'catálogo del centro comercial');
+    final cm = g.ps[0].cash;
+    check(g.choose('mall_phone') && g.ps[0].phone && g.ps[0].status == 1 && g.ps[0].cash == cm - tPhonePrice, 'compra de smartphone');
+    check(!g.ps[0].hasHome, 'sin vivienda propia todavía');
+    g.ps[0].pos = 28;
+    g.cur = 0;
+    g.d1 = 1;
+    g.phase = 'move';
+    g.move('a'); // casilla 29: Agencia de Marketing (VIP 1)
+    check(g.pending != null && g.pending!.kind == 'buy' && g.pending!.opts.firstWhere((o) => o.id == 'buy').enabled, 'con estatus 1 se puede comprar la Agencia (VIP)');
+    g.choose('end');
+    g.ps[0].pos = 30;
+    g.cur = 0;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a'); // casilla 32: Franquicia (VIP 2)
+    check(g.pending != null && !g.pending!.opts.firstWhere((o) => o.id == 'buy').enabled, 'con estatus 1 NO se puede comprar la Franquicia (VIP 2)');
+    g.choose('end');
+    // Departamento financiado: vivienda propia sin arriendo
+    g.ps[0].cash = 20000;
+    g.ps[0].pos = 31;
+    g.cur = 0;
+    g.d1 = 2;
+    g.phase = 'move';
+    g.move('a');
+    final dc = g.ps[0].cash;
+    check(g.choose('mall_depf') && g.ps[0].depto && g.ps[0].homeFirst == 1 && g.ps[0].hasHome, 'departamento financiado = vivienda propia');
+    check(g.ps[0].cash == dc - (tDepto * 0.2).round() && g.ps[0].debt >= tDepto * 0.8 - 1, 'entrada del 20% y deuda del 80%');
+    check(g.ps[0].status == 3, 'estatus 1 (teléfono) + 2 (departamento)');
+
+    // Dado de mercado en la bolsa: +50% o -40%
+    g = fresh();
+    g.ps[0].pos = 10;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    final px0 = g.stockPx;
+    g.move('a');
+    final ratio = g.stockPx / px0;
+    check((ratio - 1.5).abs() < 0.001 || (ratio - 0.6).abs() < 0.001, 'dado de mercado: +50% o -40% (x$ratio)');
+
+    // Publicidad: redes duplica y radio/TV triplica el cobro
+    g = fresh();
+    giveTo(g, 0, 6);
+    g.ps[0].pos = 4;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    g.move('a');
+    check(g.pending != null && g.pending!.kind == 'own', 'cayó en su negocio');
+    check(g.rentOf(6) == 70, 'renta base de la tienda');
+    check(g.choose('ads1') && g.rentOf(6) == 140, 'redes sociales duplican el cobro');
+    g.ps[0].pos = 4;
+    g.phase = 'move';
+    g.cur = 0;
+    g.d1 = 2;
+    g.move('a');
+    check(g.choose('ads2') && g.rentOf(6) == 210, 'radio/TV triplica el cobro');
+
+    // Fin de mes: el empleado paga IESS 9,45%
+    g = fresh();
+    g.ps[0].pos = 34;
+    g.d1 = 2;
+    g.d2 = 0;
+    g.phase = 'move';
+    final cs = g.ps[0].cash;
+    g.move('a');
+    check(g.ps[0].cash == cs + (tSalary - (tSalary * tIess).round()), 'sueldo \$470 menos IESS (${g.ps[0].cash - cs})');
+
+    // Contador tributario: reduce el impuesto a la mitad
+    g = fresh();
+    g.ps[0].taxBase = 2000;
+    final d0 = g.taxDue(g.ps[0]);
+    g.ps[0].accountant = true;
+    check(g.taxDue(g.ps[0]) == (d0 / 2).round(), 'el contador reduce el impuesto a la mitad');
 
     // Quiebra por renta: las propiedades pasan al acreedor
     g = fresh();
