@@ -973,9 +973,7 @@ class TGame {
       _pay(p, fine + lawyer, 'la multa y el abogado');
       pot += fine;
       pending = TPending('jailemp', '⛓️ Detención (reverso de tu tarjeta: Empleado)',
-          '📋 Motivo: $motive
-
-⚖️ Penalidad: pierdes 2 turnos (2 meses sin cobrar sueldo por suspensión laboral), multa fija de ${tMoney(fine)} y honorarios de abogado de ${tMoney(lawyer)}.',
+          '📋 Motivo: $motive\n\n⚖️ Penalidad: pierdes 2 turnos (2 meses sin cobrar sueldo por suspensión laboral), multa fija de ${tMoney(fine)} y honorarios de abogado de ${tMoney(lawyer)}.',
           [const TOpt('end', 'Entendido')],
           lesson: 'Un empleado depende de su sueldo: una suspensión laboral corta el ingreso. Un seguro legal y buenas decisiones te protegen.');
     } else {
@@ -989,14 +987,8 @@ class TGame {
       _say('🚔 ¡${p.name} es detenido! $motive Pierde 2 turnos y sus negocios no producen mientras tanto.');
       p.lessons.add('Detención: $motive Emitir facturas y afiliar al IESS es obligatorio y te evita clausuras.');
       pending = TPending('jailent', '⛓️ Detención (reverso de tu tarjeta: Emprendedor)',
-          '📋 Motivo: $motive
-
-⚖️ Penalidad: pierdes 2 turnos y tus negocios no producen ingresos mientras estás detenido.
-
-'
-          'Elige:
-• Cumplir y pagar la multa del SRI: 20% de tu patrimonio (${tMoney(fine)}).
-• Pagar la fianza de ${tMoney(tBail)} y salir ya: sigues jugando y tus negocios siguen produciendo.',
+          '📋 Motivo: $motive\n\n⚖️ Penalidad: pierdes 2 turnos y tus negocios no producen ingresos mientras estás detenido.\n\n'
+          'Elige:\n• Cumplir y pagar la multa del SRI: 20% de tu patrimonio (${tMoney(fine)}).\n• Pagar la fianza de ${tMoney(tBail)} y salir ya: sigues jugando y tus negocios siguen produciendo.',
           [
             TOpt('jbail', '💵 Pagar fianza (${tMoney(tBail)}) y salir ya', enabled: p.cash >= tBail),
             TOpt('end', '⏳ Cumplir la detención (multa ${tMoney(fine)})'),
