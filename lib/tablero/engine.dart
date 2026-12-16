@@ -192,6 +192,8 @@ class TPlayer {
   int taxPaid = 0;
   int evaded = 0;
   int passive = 0, expenses = 0; // última vuelta (para libertad financiera)
+  int rentGot = 0, rentPaid = 0; // rentas cobradas / pagadas en toda la partida
+  final List<String> story = []; // historial de jugadas para el resumen final
   final List<int> history = [];
   final List<String> report = [];
   final List<String> lessons = [];
@@ -381,6 +383,7 @@ class TGame {
     turnLog.add(m);
     feed.add(m);
     if (feed.length > 60) feed.removeAt(0);
+    if (cur >= 0 && cur < ps.length) ps[cur].story.add('Turno ${min(round, rounds)} · $m');
   }
 
   /// Repite una acción registrada. Devuelve false si no era válida.
@@ -705,6 +708,7 @@ class TGame {
     if (!ok) return false;
     final net = salary + passive + (p.employed || p.biz.isNotEmpty ? 0 : tSubsidy) - due;
     p.report.add('= Balance del mes: ${net >= 0 ? '+' : ''}${tMoney(net)}');
+    p.story.add('🏁 Vuelta ${p.laps} (fin de mes): balance ${net >= 0 ? '+' : ''}${tMoney(net)} · ingresos pasivos ${tMoney(p.passive)} · gastos ${tMoney(out)}');
     if (p.loans.every((l) => l.kind != 'emergencia') && p.cash >= 0) p.credit = min(850, p.credit + 8);
     p.history.add(netWorth(p));
     // Libertad financiera
@@ -1018,6 +1022,9 @@ class TGame {
       if (ok) {
         who.cash += fee;
         who.taxBase += fee;
+        who.rentGot += fee;
+        p.rentPaid += fee;
+        who.story.add('Turno ${min(round, rounds)} · 💰 ${p.name} cayó en tu ${s.name} y te pagó ${tMoney(fee)} de renta.');
         _say('💰 ${who.name} cobra ${tMoney(fee)} (tú tenías ${tMoney(before)}).');
         pending = TPending('rent', '💸 Pagas renta',
             '${s.emoji} ${s.name} es de ${who.name}.\nRenta: ${tMoney(fee)}$extra.',

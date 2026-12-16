@@ -1150,6 +1150,68 @@ class TableroEndPage extends StatelessWidget {
   final TGame g;
   const TableroEndPage({super.key, required this.g});
 
+  String _whyWon() {
+    final o = g.standings();
+    final w = g.ps[o.first];
+    final need = max(400, w.expenses);
+    if (g.freedom != null) {
+      final f = g.ps[g.freedom!];
+      final n = max(400, f.expenses);
+      return '🏝️ ${f.name} ganó por LIBERTAD FINANCIERA.\n\n'
+          'Eso significa que sus ingresos pasivos (dinero que entra sin trabajar: rentas de propiedades, ganancias de negocios e intereses del ahorro) '
+          'fueron de ${tMoney(f.passive)} al mes, y sus gastos de ${tMoney(f.expenses)}. '
+          'Para lograrlo hacen falta ingresos pasivos de al menos ${tMoney(n)} (y que cubran todos los gastos), después de dar al menos 2 vueltas.\n\n'
+          'Cuando alguien lo logra, se termina la ronda y gana esa persona, aunque otros tengan más efectivo. '
+          'Los demás se ordenan por patrimonio (todo lo que tienen menos lo que deben).\n\n'
+          '👇 Abajo ves lo que hizo cada jugador.';
+    }
+    return '📊 Nadie logró la libertad financiera, así que gana quien tiene más PATRIMONIO (lo que posee menos lo que debe): '
+        '${w.name} con ${tMoney(g.netWorth(w))}.\n\n'
+        'Para la libertad financiera hacía falta que los ingresos pasivos (rentas, negocios, intereses) cubrieran los gastos '
+        '(mínimo ${tMoney(need)} al mes).\n\n👇 Abajo ves lo que hizo cada jugador.';
+  }
+
+  Widget _playerSummary(TPlayer p) {
+    final won = g.freedom != null && g.ps[g.freedom!] == p;
+    final props = [for (final s in p.props) '${tSquares[s].emoji} ${tSquares[s].name}'];
+    final biz = [for (final s in p.biz.keys) '${tSquares[s].emoji} ${tSquares[s].name}'];
+    final lines = <String>[
+      '${p.role == 'emp' ? '💼 Empezó como Empleado' : '🚀 Empezó como Emprendedor'} y dio ${p.laps} vuelta(s) al tablero (${p.laps} meses).',
+      '🏠 Propiedades: ${props.isEmpty ? 'ninguna' : props.join(', ')}.',
+      '🏪 Negocios: ${biz.isEmpty ? 'ninguno' : biz.join(', ')}.',
+      '💰 Cobró ${tMoney(p.rentGot)} en rentas y pagó ${tMoney(p.rentPaid)} en rentas a otros.',
+      '📈 Ingresos pasivos del último mes: ${tMoney(p.passive)} · Gastos: ${tMoney(p.expenses)}'
+          '${p.passive >= max(400, p.expenses) ? ' ✅ (los cubre)' : ' (no alcanzan a cubrir los gastos)'}.',
+      '💳 Deudas al final: ${tMoney(p.debt)} · Efectivo: ${tMoney(p.cash)} · Ahorro: ${tMoney(p.savings)}.',
+      if (p.bankrupt > 0) '💥 Se quedó sin dinero ${p.bankrupt} vez/veces.',
+      if (p.evaded > 0) '⛓️ Evadió impuestos.',
+    ];
+    return Card(
+      child: ExpansionTile(
+        initiallyExpanded: won,
+        leading: Text(p.token.isEmpty ? (won ? '🏝️' : '🎲') : p.token, style: const TextStyle(fontSize: 26)),
+        title: Text('${p.name}${p.bot ? ' 🤖' : ''}${won ? ' · ¡Ganó!' : ''}',
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text('Patrimonio ${tMoney(g.netWorth(p))}'),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(l)),
+          const SizedBox(height: 4),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Ver todas sus jugadas', style: TextStyle(fontWeight: FontWeight.w700)),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final l in p.story)
+                Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(l, style: const TextStyle(fontSize: 12.5))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = g.standings();
@@ -1182,6 +1244,18 @@ class TableroEndPage extends StatelessWidget {
                   trailing: Text(tMoney(g.netWorth(g.ps[order[k]])), style: const TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 12, 4, 6),
+              child: Text('¿Por qué ganó y qué hizo cada uno?', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            ),
+            Card(
+              color: const Color(0xFFE8F5E9),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_whyWon(), style: const TextStyle(height: 1.35)),
+              ),
+            ),
+            for (final k in order) _playerSummary(g.ps[k]),
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 12, 4, 6),
               child: Text('Premios', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
