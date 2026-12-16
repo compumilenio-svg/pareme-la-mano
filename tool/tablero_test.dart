@@ -46,6 +46,13 @@ void invariants(TGame g, String tag) {
 /// Política simple para un humano de prueba.
 void humanTurn(TGame g) {
   g.roll();
+  if (g.phase == 'move') {
+    var pick = 'sum';
+    for (final o in ['sum', 'a', 'b']) {
+      if (!g.me.employed && tSquares[g.destFor(o)].kind == 'job') pick = o;
+    }
+    g.move(pick);
+  }
   var n = 0;
   while (g.pending != null && n++ < 6) {
     final pd = g.pending!;
@@ -59,7 +66,7 @@ void humanTurn(TGame g) {
     }
     if (!g.choose(pick)) g.choose('end');
   }
-  g.pending = null;
+  if (g.pending != null) g.choose('end');
   g.endTurn();
 }
 

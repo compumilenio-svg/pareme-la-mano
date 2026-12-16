@@ -4,7 +4,7 @@ import 'dart:math';
 
 const int tBoard = 36;
 const int tSalary = 600; // sueldo por vuelta (mes)
-const int tSubsidy = 150; // subsidio si no tienes empleo
+const int tSubsidy = 200; // subsidio si no tienes empleo
 const int tFood = 130;
 const int tServices = 40;
 const int tTransport = 40;
@@ -309,6 +309,7 @@ class TGame {
   /// Repite una acción registrada. Devuelve false si no era válida.
   bool apply(String a) {
     if (a == 'roll') return roll();
+    if (a.startsWith('m:')) return move(a.substring(2));
     if (a == 'end') return endTurn();
     if (a.startsWith('c:')) return choose(a.substring(2));
     return false;
@@ -415,13 +416,28 @@ class TGame {
     }
     d1 = rng.nextInt(6) + 1;
     d2 = rng.nextInt(6) + 1;
-    final steps = d1 + d2;
+    phase = 'move';
+    pending = null;
+    _say('🎲 ${p.name} sacó $d1 y $d2. Elige cómo avanzar.');
+    return true;
+  }
+
+  /// Casilla de destino según la opción: 'sum' (suma), 'a' (primer dado) o 'b' (segundo dado).
+  int destFor(String opt) => (me.pos + stepsFor(opt)) % tBoard;
+  int stepsFor(String opt) => opt == 'a' ? d1 : (opt == 'b' ? d2 : d1 + d2);
+
+  /// Mueve la ficha: la suma de los dos dados o solo uno de ellos (regla de la casa).
+  bool move(String opt) {
+    if (phase != 'move' || (opt != 'sum' && opt != 'a' && opt != 'b')) return false;
+    final p = me;
+    _rec('m:$opt');
+    final steps = stepsFor(opt);
     var passed = false;
     for (var i = 0; i < steps; i++) {
       p.pos = (p.pos + 1) % tBoard;
       if (p.pos == 0) passed = true;
     }
-    _say('🎲 ${p.name} sacó $d1 + $d2 = $steps y cae en ${tSquares[p.pos].emoji} ${tSquares[p.pos].name}.');
+    _say('➡️ ${p.name} avanza $steps y cae en ${tSquares[p.pos].emoji} ${tSquares[p.pos].name}.');
     phase = 'decide';
     pending = null;
     if (passed && !_settle(p)) return true; // quebró en la liquidación
@@ -502,9 +518,13 @@ class TGame {
       }
     }
     if (p.noLoan > 0) p.noLoan--;
-    final ok = _pay(p, out, 'los gastos del mes');
+    final due = p.laps == 1 ? 0 : out;
+    if (p.laps == 1) {
+      p.report.add('👨‍👩‍👧 Tu familia te ayuda a pagar los gastos de este primer mes (¡luego será por tu cuenta!)');
+    }
+    final ok = _pay(p, due, 'los gastos del mes');
     if (!ok) return false;
-    final net = salary + passive + (p.employed ? 0 : tSubsidy) - out;
+    final net = salary + passive + (p.employed ? 0 : tSubsidy) - due;
     p.report.add('= Balance del mes: ${net >= 0 ? '+' : ''}${tMoney(net)}');
     if (p.loans.every((l) => l.kind != 'emergencia') && p.cash >= 0) p.credit = min(850, p.credit + 8);
     p.history.add(netWorth(p));
@@ -1149,8 +1169,81 @@ class TGame {
     return played;
   }
 
+  double _score(TPlayer p, int sq) {
+    final s = tSquares[sq];
+    final buffer = p.style == 'ahorrador' ? 700 : (p.style == 'arriesgado' ? 150 : 400);
+    var v = 0.0;
+    switch (s.kind) {
+      case 'job':
+        v = p.employed ? 0 : 100;
+        break;
+      case 'gig':
+        v = p.cash < 300 ? 45 : 10;
+        break;
+      case 'bank':
+        v = p.cash > buffer + 400 ? 30 : 0;
+        break;
+      case 'edu':
+        v = p.employed && p.edu < 2 && p.cash >= tEduCost + 150 ? 40 : 0;
+        break;
+      case 'loan':
+        v = !p.employed && p.cash < 100 && p.debt < 800 ? 35 : 0;
+        break;
+      case 'gojail':
+        v = -100;
+        break;
+      case 'tax':
+        v = p.taxBase > 0 ? -15 : 0;
+        break;
+      case 'health':
+      case 'shop':
+        v = -8;
+        break;
+      case 'ins':
+        v = p.cash > 500 && !p.ins.contains('salud') ? 15 : 0;
+        break;
+      case 'prop':
+      case 'biz':
+        final o = owner[sq];
+        if (o == null) {
+          final canBuy = p.cash - s.cost >= buffer ~/ 2;
+          final canMort = p.style != 'ahorrador' && p.cash >= s.cost * 0.2 + buffer ~/ 2 && p.debt < 5000;
+          v = canBuy ? 60 : (canMort ? 45 : 0);
+        } else if (o == ps.indexOf(p)) {
+          v = s.kind == 'biz' && (p.biz[sq] ?? 0) < 2 && p.cash >= tStaffCost + buffer ? 20 : 0;
+        } else {
+          v = -s.landing / 12;
+        }
+        break;
+      case 'stock':
+        v = p.stock > 0 && p.cash < 150 ? 25 : 0;
+        break;
+      default:
+        v = 0;
+    }
+    return v;
+  }
+
+  String _botMove(TPlayer p) {
+    var best = 'sum';
+    var bv = -1e9;
+    for (final o in ['sum', 'a', 'b']) {
+      final steps = stepsFor(o);
+      final dest = (p.pos + steps) % tBoard;
+      var v = _score(p, dest);
+      if (p.pos + steps >= tBoard && p.employed) v += 10; // cobra al pasar por la salida
+      if (o == 'sum') v += 0.5; // a igualdad, avanzar más
+      if (v > bv) {
+        bv = v;
+        best = o;
+      }
+    }
+    return best;
+  }
+
   void _botPlay(TPlayer p) {
     roll();
+    if (phase == 'move') move(_botMove(p));
     var g = 0;
     while (pending != null && g++ < 12) {
       final id = _botChoose(p, pending!);

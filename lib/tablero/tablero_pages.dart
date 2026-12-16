@@ -217,7 +217,7 @@ class TableroHelpPage extends StatelessWidget {
   static const List<String> _rules = [
     '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen todos tus gastos. '
         'Si nadie lo logra, gana quien tenga más patrimonio (todo lo que tienes menos lo que debes) al terminar los turnos.',
-    '🎲 Tu turno|Tira los dos dados, tu ficha avanza y haces lo que diga la casilla donde caes: comprar, pagar, ahorrar, pedir un préstamo…',
+    '🎲 Tu turno|Tira los dos dados y elige: avanzar la suma o solo uno de los dos dados (se marcan las casillas posibles). Luego haces lo que diga la casilla: comprar, pagar, ahorrar, pedir un préstamo…',
     '🏁 La salida es el fin de mes|Cada vez que pasas por la salida cobras sueldo, rentas y ganancias, y pagas alimentación, arriendo, transporte, '
         'seguros e intereses. Si no te alcanza, el juego usa tus ahorros… o te endeudas al 10% mensual. ¡Por eso conviene ahorrar!',
     '💼 Empieza desde cero|No tienes dinero ni empleo. Cae en 💼 Empleo para tener sueldo, en 🛠️ Trabajo extra para ganar dinero rápido, '
@@ -334,7 +334,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               children: [
                 const Text('Empiezas sin dinero y sin empleo.\n\n'
                     '1️⃣ Toca 🎲 para tirar los dados.\n'
-                    '2️⃣ Tu ficha avanza y haces lo que diga la casilla.\n'
+                    '2️⃣ Elige cómo avanzar: la SUMA de los dos dados o solo UNO de ellos. ¡Así puedes apuntar a la casilla que quieres!\n'
                     '3️⃣ Busca primero 💼 Empleo (está justo después de la salida) o 🛠️ Trabajo extra.\n'
                     '4️⃣ Cada vez que pasas por 🏁 es fin de mes: cobras y pagas gastos.\n'
                     '5️⃣ Ahorra, invierte, compra propiedades y negocios para que ganen dinero por ti.\n\n'
@@ -363,10 +363,6 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
   Future<void> _roll() async {
     if (busy || g.phase != 'roll' || g.me.bot) return;
     setState(() => busy = true);
-    final idx = g.cur;
-    final p = g.me;
-    final from = p.pos;
-    final lapsBefore = p.laps;
     Sfx.play('dice');
     for (var i = 0; i < 6; i++) {
       setState(() {
@@ -375,10 +371,24 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
       });
       await Future<void>.delayed(const Duration(milliseconds: 80));
     }
+    if (!mounted) return;
     g.roll();
-    dieA = g.d1;
-    dieB = g.d2;
-    final steps = g.d1 + g.d2;
+    setState(() {
+      dieA = g.d1;
+      dieB = g.d2;
+      busy = false;
+    });
+  }
+
+  Future<void> _move(String opt) async {
+    if (busy || g.phase != 'move' || g.me.bot) return;
+    setState(() => busy = true);
+    final idx = g.cur;
+    final p = g.me;
+    final from = p.pos;
+    final lapsBefore = p.laps;
+    final steps = g.stepsFor(opt);
+    g.move(opt);
     for (var k = 1; k <= steps; k++) {
       if (!mounted) return;
       setState(() => vis[idx] = (from + k) % tBoard);
@@ -573,6 +583,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
     final o = g.owner[i];
     final here = [for (var k = 0; k < g.ps.length; k++) if (vis[k] == i) k];
     final corner = i == 0 || i == 9 || i == 18 || i == 27;
+    final hl = g.phase == 'move' && !g.me.bot && !busy && _moveOpts().any((o) => g.destFor(o) == i);
     return GestureDetector(
       onTap: () => _info(i),
       child: Container(
@@ -580,7 +591,9 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
         decoration: BoxDecoration(
           color: _kindColor(s.kind),
           borderRadius: BorderRadius.circular(corner ? 8 : 4),
-          border: Border.all(color: o == null ? Colors.black26 : _pc[o % 4], width: o == null ? 0.6 : 2.4),
+          border: Border.all(
+              color: hl ? Colors.amber[800]! : (o == null ? Colors.black26 : _pc[o % 4]),
+              width: hl ? 3 : (o == null ? 0.6 : 2.4)),
         ),
         child: Stack(
           children: [
@@ -620,6 +633,15 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
     );
   }
 
+  List<String> _moveOpts() {
+    final seen = <int>{};
+    final res = <String>[];
+    for (final o in ['sum', 'a', 'b']) {
+      if (seen.add(g.stepsFor(o))) res.add(o);
+    }
+    return res;
+  }
+
   static const _faces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
   Widget _center(double c) {
@@ -654,6 +676,22 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               ),
             ),
           ),
+          if (g.phase == 'move' && !busy && !p.bot) ...[
+            const Text('Elige cómo avanzar:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              children: [
+                for (final o in _moveOpts())
+                  FilledButton.tonal(
+                    onPressed: () => _move(o),
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                    child: Text('${g.stepsFor(o)} → ${tSquares[g.destFor(o)].emoji}',
+                        style: const TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+              ],
+            ),
+          ],
           if (canRoll)
             FilledButton.icon(
               onPressed: _roll,
