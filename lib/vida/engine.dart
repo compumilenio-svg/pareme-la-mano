@@ -257,8 +257,8 @@ class VGame {
     return v - debt(p);
   }
 
-  /// Ingreso pasivo mensual necesario: gastos + intereses + 25% de holgura (mínimo \$1.000 de hoy).
-  double freedomNeed(VPlayer p) => max(1000 * pf(p), 1.25 * (expenseMonth(p) + interestMonth(p)));
+  /// Ingreso pasivo mensual necesario: gastos + intereses + 40% de holgura (mínimo \$1.200 de hoy).
+  double freedomNeed(VPlayer p) => max(1200 * pf(p), 1.4 * (expenseMonth(p) + interestMonth(p)));
 
   bool freedomOk(VPlayer p) =>
       p.age >= 23 && passiveMonth(p) >= freedomNeed(p) && !badDebt(p) && p.cash >= 0;

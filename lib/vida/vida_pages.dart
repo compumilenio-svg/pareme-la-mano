@@ -540,7 +540,7 @@ class _VidaPlayPageState extends State<VidaPlayPage> {
               Text('Ingresos pasivos: ${vMoney(passive)} de ${vMoney(need)} al mes (${(100 * passive / need).clamp(0, 999).toStringAsFixed(0)}%).',
                   style: const TextStyle(fontSize: 13)),
               const Text(
-                'Meta: que lo que ganas sin trabajar (intereses, inversiones, rentas) cubra tus gastos + intereses + 25%, sin deudas de tarjeta ni consumo.',
+                'Meta: que lo que ganas sin trabajar (intereses, inversiones, rentas) cubra tus gastos + intereses + 40%, sin deudas de tarjeta ni consumo.',
                 style: TextStyle(fontSize: 12, color: Colors.black54),
               ),
               if (g.badDebt(p)) const Text('❌ Aún tienes deudas de tarjeta o consumo.', style: TextStyle(fontSize: 12.5, color: Colors.red)),
@@ -772,11 +772,11 @@ class VidaEndPage extends StatelessWidget {
       final others = [for (final p in g.ps) if (p != w && p.freedomAge != null) p];
       return '🏝️ ${w.name} ganó: logró la LIBERTAD FINANCIERA a los ${w.freedomAge} años.\n\n'
           'Eso significa que sus ingresos pasivos (intereses, inversiones, rentas y negocios administrados) llegaron a ${vMoney(g.passiveMonth(w))} al mes, '
-          'cubriendo con 25% de holgura sus gastos e intereses, sin deudas de tarjeta ni consumo. '
+          'cubriendo con 40% de holgura sus gastos e intereses, sin deudas de tarjeta ni consumo. '
           '${others.isNotEmpty ? 'También lo lograron: ${others.map((e) => '${e.name} (${e.freedomAge} años)').join(', ')}. Gana quien lo consiguió más joven.' : 'Los demás se ordenan por patrimonio.'}';
     }
     return '📊 Nadie logró la libertad financiera, así que gana quien terminó con más patrimonio: ${w.name} con ${vMoney(g.netWorth(w))}.\n\n'
-        'La libertad financiera exige ingresos pasivos de al menos ${vMoney(g.freedomNeed(w))} al mes (gastos + intereses + 25%) y cero deudas de tarjeta o consumo.';
+        'La libertad financiera exige ingresos pasivos de al menos ${vMoney(g.freedomNeed(w))} al mes (gastos + intereses + 40%) y cero deudas de tarjeta o consumo.';
   }
 
   @override
@@ -911,7 +911,7 @@ class VidaHelpPage extends StatelessWidget {
   const VidaHelpPage({super.key});
 
   static const List<List<String>> _rules = [
-    ['🎯 Objetivo', 'Lograr la LIBERTAD FINANCIERA antes de los 60 años: que tus ingresos pasivos (intereses del ahorro, inversiones, rentas y negocios administrados por otro) cubran tus gastos + intereses de deudas + 25% de holgura (mínimo \$1.000 de hoy), y que no tengas deudas de tarjeta ni de consumo. Si nadie lo logra, gana quien tenga más patrimonio.'],
+    ['🎯 Objetivo', 'Lograr la LIBERTAD FINANCIERA antes de los 60 años: que tus ingresos pasivos (intereses del ahorro, inversiones, rentas y negocios administrados por otro) cubran tus gastos + intereses de deudas + 40% de holgura (mínimo \$1.200 de hoy), y que no tengas deudas de tarjeta ni de consumo. Si nadie lo logra, gana quien tenga más patrimonio.'],
     ['🧭 Cómo empieza', 'A los 20 años, con el sueldo básico de Ecuador (\$470), el IESS descontado, sin ahorros y viviendo con tus padres. Los décimos tercero y cuarto llegan en diciembre y septiembre.'],
     ['📅 Cada año', 'Decides en qué gastas tu tiempo y tu dinero: estudiar, capacitarte, mudarte, ahorrar, invertir, pagar deudas, formar una familia, abrir un negocio, comprar propiedades… Al terminar el año se simulan los 12 meses, sube el costo de vida (3% anual) y la vida te lanza un imprevisto u oportunidad.'],
     ['💵 Dinero', 'Efectivo: no rinde. Ahorro (banco): ~5% al año, siempre disponible. Inversión: ~7,5% promedio, pero cada año puede subir o bajar mucho (todos los jugadores viven el mismo mercado). Lo que te falte para pagar el mes se toma de tus ahorros, luego de tus inversiones y, si no hay, de la tarjeta (28% anual).'],
