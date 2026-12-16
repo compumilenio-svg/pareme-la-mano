@@ -447,6 +447,11 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
             title: Text('Ronda ${g.round}${g.maxRounds > 0 ? ' de ${g.maxRounds}' : ''}'),
             actions: [
               IconButton(
+                icon: const Icon(Icons.zoom_in),
+                tooltip: 'Ampliar tablero',
+                onPressed: _zoomBoard,
+              ),
+              IconButton(
                 icon: const Icon(Icons.history),
                 onPressed: _showLog,
               ),
@@ -472,6 +477,24 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
     );
   }
 
+  void _zoomBoard() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (c) => Theme(
+        data: _mtheme,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Tablero ampliado (pellizca para mover/zoom)')),
+          body: InteractiveViewer(
+            constrained: false,
+            minScale: 0.35,
+            maxScale: 2.5,
+            boundaryMargin: const EdgeInsets.all(60),
+            child: SizedBox(width: 1100, height: 1100, child: _board(1100, false, zoom: true)),
+          ),
+        ),
+      ),
+    ));
+  }
+
   void _showLog() {
     showModalBottomSheet<void>(
       context: context,
@@ -489,7 +512,7 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
 
   // ---------------- Tablero ----------------
 
-  Widget _board(double side, bool humanTurn) {
+  Widget _board(double side, bool humanTurn, {bool zoom = false}) {
     final cell = side / 11;
     final kids = <Widget>[];
     for (var i = 0; i < 40; i++) {
@@ -502,7 +525,7 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
         child: _cell(i, cell),
       ));
     }
-    kids.add(Positioned(left: cell, top: cell, width: cell * 9, height: cell * 9, child: _center(cell * 9, humanTurn)));
+    kids.add(Positioned(left: cell, top: cell, width: cell * 9, height: cell * 9, child: _center(cell * 9, humanTurn, zoom: zoom)));
     return Container(
       decoration: BoxDecoration(border: Border.all(color: Colors.black87, width: 1.5), color: const Color(0xFFCDE6D0)),
       child: Stack(children: kids),
@@ -524,7 +547,7 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
         margin: const EdgeInsets.all(0.5),
         decoration: BoxDecoration(
           color: mort ? Colors.grey[400] : (isCur ? const Color(0xFFFFF59D) : Colors.white),
-          border: Border.all(color: o != null ? _pcol[o % _pcol.length] : Colors.black45, width: o != null ? 2.2 : 0.6),
+          border: Border.all(color: isCur ? Colors.amber[800]! : (o != null ? _pcol[o % _pcol.length] : Colors.black45), width: isCur ? 3.5 : (o != null ? 2.2 : 0.6)),
         ),
         child: Stack(children: [
           Column(children: [
@@ -545,33 +568,42 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
               ),
             Expanded(
               child: Center(
-                child: Text(s.emoji, style: TextStyle(fontSize: corner ? cell * 0.5 : cell * 0.34)),
+                child: Text(s.emoji, style: TextStyle(fontSize: corner ? cell * 0.55 : cell * 0.44)),
               ),
             ),
+            if (cell >= 60)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text(s.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: cell * 0.14, fontWeight: FontWeight.w600)),
+              ),
             if (!corner)
               Padding(
                 padding: const EdgeInsets.only(bottom: 1),
                 child: Text(
                   s.price > 0 ? '\$${s.price}' : '',
-                  style: TextStyle(fontSize: max(6.0, cell * 0.17), fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: max(7.0, cell * 0.2), fontWeight: FontWeight.bold),
                 ),
               ),
           ]),
           if (here.isNotEmpty)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final k in here)
-                    Container(
-                      decoration: BoxDecoration(color: _pcol[k % _pcol.length].withOpacity(0.85), shape: BoxShape.circle),
-                      padding: const EdgeInsets.all(1),
-                      child: Text(g.ps[k].token, style: TextStyle(fontSize: max(8.0, cell * 0.27))),
-                    ),
-                ],
+            Positioned.fill(
+              child: Center(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  runAlignment: WrapAlignment.center,
+                  children: [
+                    for (final k in here)
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: _pcol[k % _pcol.length], width: 2.5),
+                          shape: BoxShape.circle,
+                        ),
+                        padding: const EdgeInsets.all(1),
+                        child: Text(g.ps[k].token, style: TextStyle(fontSize: here.length > 1 ? cell * 0.36 : cell * 0.52)),
+                      ),
+                  ],
+                ),
               ),
             ),
           if (mort)
@@ -627,7 +659,7 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
 
   // ---------------- Centro ----------------
 
-  Widget _center(double w, bool humanTurn) {
+  Widget _center(double w, bool humanTurn, {bool zoom = false}) {
     final p = g.me;
     final col = _pcol[g.cur % _pcol.length];
     final buttons = <Widget>[];
@@ -653,7 +685,7 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
         buttons.add(_btn('🏘️ Administrar', _manage));
       }
     }
-    final last = g.log.length > 4 ? g.log.sublist(g.log.length - 4) : g.log;
+    final last = g.log.length > 2 ? g.log.sublist(g.log.length - 2) : g.log;
     return Container(
       padding: const EdgeInsets.all(6),
       color: const Color(0xFFF1F8F2),
@@ -665,8 +697,11 @@ class _MonopolioPlayPageState extends State<MonopolioPlayPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(color: col.withOpacity(0.15), border: Border.all(color: col, width: 2), borderRadius: BorderRadius.circular(20)),
-            child: Text('${p.token} ${p.name}: \$${p.cash}${p.inJail ? ' ⛓️' : ''}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: w * 0.05)),
+            child: Text('${p.token} ${p.name}: \$${p.cash}${p.inJail ? ' ⛓️' : ''}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: w * 0.055)),
           ),
+          const SizedBox(height: 2),
+          Text('📍 ${p.token} está en: ${mSquares[p.pos].emoji} ${mSquares[p.pos].name}',
+              textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: w * 0.048, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _die(g.dice[0], w * 0.1),
