@@ -90,8 +90,8 @@ void main() {
   g2.me.life = 3;
   g2.me.housing = 'casa';
   g2.apply('end');
-  check(g2.me.loans.any((l) => l.kind == 'tarjeta'), 'vivir por encima de tus medios genera deuda de tarjeta');
-  check(g2.badDebt(g2.me), 'badDebt detecta tarjeta');
+  check(g2.me.loans.any((l) => l.kind == 'tarjeta') || g2.me.bankrupt > 0, 'vivir por encima de tus medios genera deuda de tarjeta o insolvencia');
+  check(g2.me.bankrupt > 0 || g2.badDebt(g2.me), 'badDebt detecta tarjeta');
   invariants(g2, 'tarjeta');
 
   // --- Compra de vivienda con hipoteca

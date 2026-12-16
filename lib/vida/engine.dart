@@ -6,17 +6,17 @@ const int vStartAge = 20;
 const int vEndAge = 60;
 const int vSbu = 470; // Sueldo Básico Unificado
 const double vIess = 0.0945;
-const double vSaveRate = 0.055; // ahorro / DPF al año
-const double vSwr = 0.045; // retiro sostenible de inversiones al año
+const double vSaveRate = 0.05; // ahorro / DPF al año
+const double vSwr = 0.04; // retiro sostenible de inversiones al año
 const double vInfl = 0.03;
 const double vCardRate = 0.28;
 const double vConsRate = 0.16;
 
 /// Sueldo bruto mensual por estudios (0 bachiller, 1 técnico, 2 universidad) y nivel (0-4).
 const List<List<int>> vSalary = [
-  [470, 560, 700, 900, 1200],
-  [650, 800, 1000, 1300, 1700],
-  [900, 1200, 1600, 2200, 3200],
+  [470, 540, 640, 780, 950],
+  [650, 780, 950, 1200, 1500],
+  [900, 1150, 1450, 1900, 2600],
 ];
 const List<List<String>> vJobs = [
   ['Auxiliar', 'Vendedor', 'Supervisor de piso', 'Jefe de local', 'Gerente de tienda'],
@@ -165,7 +165,7 @@ class VGame {
     _replaying = replay;
     rng = Random(seed);
     final mr = Random(seed + 7919);
-    market = [for (var i = 0; i < 50; i++) (0.08 + 0.15 * _gauss(mr)).clamp(-0.38, 0.45).toDouble()];
+    market = [for (var i = 0; i < 50; i++) (0.075 + 0.16 * _gauss(mr)).clamp(-0.38, 0.45).toDouble()];
     for (final s in setups) {
       ps.add(VPlayer(s.name, s.token, s.bot, s.style));
     }
@@ -184,6 +184,9 @@ class VGame {
   // Cálculos
   // ------------------------------------------------------------------
   double pf(VPlayer p) => pow(1 + vInfl, p.age - vStartAge).toDouble();
+
+  /// Los sueldos suben un poco menos que los precios (2,5% vs 3% al año).
+  double sf(VPlayer p) => pow(1.025, p.age - vStartAge).toDouble();
 
   double liquid(VPlayer p) => p.cash + p.savings + p.invest;
 
@@ -213,14 +216,14 @@ class VGame {
   }
 
   double grossSalary(VPlayer p) {
-    var s = vSalary[p.edu][p.level] * pf(p) * p.salaryMult;
+    var s = vSalary[p.edu][p.level] * sf(p) * p.salaryMult;
     if (p.studyLeft > 0) s *= (p.studying == 'uni' ? 0.55 : 0.65);
     return s;
   }
 
   double netSalary(VPlayer p) => grossSalary(p) * (1 - vIess) + (p.overtime ? 180 * pf(p) : 0);
 
-  double partnerIncome(VPlayer p) => (p.partner && p.partnerWorks) ? 520 * pf(p) : 0;
+  double partnerIncome(VPlayer p) => (p.partner && p.partnerWorks) ? 450 * sf(p) : 0;
 
   double bizProfit(VPlayer p) => p.bizCap * p.bizYield / 12 * (p.bizMgr ? 0.65 : 1.0);
 
@@ -236,7 +239,7 @@ class VGame {
 
   /// Ingreso mensual promedio (incluye décimos repartidos en el año).
   double incomeMonth(VPlayer p) {
-    final dec = (grossSalary(p) + vSbu * pf(p)) / 12;
+    final dec = (grossSalary(p) + vSbu * sf(p)) / 12;
     return netSalary(p) + dec + partnerIncome(p) + bizProfit(p) + rentalNet(p) +
         p.savings * vSaveRate / 12;
   }
@@ -254,8 +257,8 @@ class VGame {
     return v - debt(p);
   }
 
-  /// Ingreso pasivo mensual necesario: gastos + intereses + 25% de holgura (mínimo $800 de hoy).
-  double freedomNeed(VPlayer p) => max(800 * pf(p), 1.25 * (expenseMonth(p) + interestMonth(p)));
+  /// Ingreso pasivo mensual necesario: gastos + intereses + 25% de holgura (mínimo \$1.000 de hoy).
+  double freedomNeed(VPlayer p) => max(1000 * pf(p), 1.25 * (expenseMonth(p) + interestMonth(p)));
 
   bool freedomOk(VPlayer p) =>
       p.age >= 23 && passiveMonth(p) >= freedomNeed(p) && !badDebt(p) && p.cash >= 0;
@@ -441,13 +444,13 @@ class VGame {
     // ---- Dinero
     const gm = '💰 Dinero y deudas';
     for (final a in [100, 500]) {
-      if (p.cash >= a) add('mv:cash:sav:$a', gm, '🏦 Ahorrar ${vMoney(a)}', 'Banco: gana ~5,5% al año y siempre está disponible.');
+      if (p.cash >= a) add('mv:cash:sav:$a', gm, '🏦 Ahorrar ${vMoney(a)}', 'Banco: gana ~5% al año y siempre está disponible.');
     }
-    if (p.cash >= 1) add('mv:cash:sav:all', gm, '🏦 Ahorrar todo el efectivo (${vMoney(p.cash)})', 'Banco: gana ~5,5% al año.');
+    if (p.cash >= 1) add('mv:cash:sav:all', gm, '🏦 Ahorrar todo el efectivo (${vMoney(p.cash)})', 'Banco: gana ~5% al año.');
     for (final a in [100, 500]) {
       if (p.cash >= a) {
         add('mv:cash:inv:$a', gm, '📈 Invertir ${vMoney(a)}',
-            'Acciones y fondos: en promedio ~8% al año, pero algunos años pierden mucho.');
+            'Acciones y fondos: en promedio ~7,5% al año, pero algunos años pierden mucho.');
       }
     }
     if (p.cash >= 1) add('mv:cash:inv:all', gm, '📈 Invertir todo el efectivo (${vMoney(p.cash)})', 'Rinde más a largo plazo, pero con riesgo.');
@@ -672,7 +675,7 @@ class VGame {
           if (rng.nextDouble() < 0.30) {
             p.partner = true;
             p.bond = 55;
-            p.partnerWorks = rng.nextDouble() < 0.7;
+            p.partnerWorks = rng.nextDouble() < 0.6;
             p.happy += 8;
             p.story.add('A los ${p.age} conoces a alguien especial: empiezas una relación.');
           } else {
@@ -794,7 +797,7 @@ class VGame {
       for (var k = 0; k < p.rentals.length; k++) {
         if (m > vac[k]) i += p.rentals[k].rent * 0.8;
       }
-      if (m == 9) i += vSbu * f * (12 - unemp) / 12;
+      if (m == 9) i += vSbu * sf(p) * (12 - unemp) / 12;
       if (m == 12) i += gross0 * (12 - unemp) / 12;
       final si = p.savings * vSaveRate / 12;
       p.savings += si;
@@ -864,13 +867,13 @@ class VGame {
       if (p.studyLeft == 0) {
         p.edu = p.studying == 'uni' ? 2 : 1;
         p.level = 0;
-        rep.add('🎓 ¡Te graduaste! Ahora eres ${vEduNames[p.edu].toLowerCase()} y tu sueldo base sube a ${vMoney(vSalary[p.edu][0] * pf(p))}.');
+        rep.add('🎓 ¡Te graduaste! Ahora eres ${vEduNames[p.edu].toLowerCase()} y tu sueldo base sube a ${vMoney(vSalary[p.edu][0] * sf(p))}.');
         p.story.add('A los ${p.age + 1} te gradúas (${vEduNames[p.edu].toLowerCase()}).');
         p.studying = '';
         p.happy += 6;
       }
     } else if (p.level < 4) {
-      var chance = 0.15 + (p.trained ? 0.15 : 0) + (p.edu >= 1 ? 0.04 : 0);
+      var chance = 0.08 + (p.trained ? 0.10 : 0) + (p.edu >= 1 ? 0.02 : 0);
       if (p.overtime) chance += 0.05;
       if (rng.nextDouble() < chance) {
         p.level++;

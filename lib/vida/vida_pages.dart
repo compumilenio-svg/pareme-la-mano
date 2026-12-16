@@ -593,7 +593,7 @@ class _VidaPlayPageState extends State<VidaPlayPage> {
                 style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w800 : null, color: _red(neg || (bold && v < 0)))),
           ]),
         );
-    final dec = (g.grossSalary(p) + vSbu * g.pf(p)) / 12;
+    final dec = (g.grossSalary(p) + vSbu * g.sf(p)) / 12;
     return Card(
       child: ExpansionTile(
         key: const PageStorageKey<String>('vflow'),
@@ -911,10 +911,10 @@ class VidaHelpPage extends StatelessWidget {
   const VidaHelpPage({super.key});
 
   static const List<List<String>> _rules = [
-    ['🎯 Objetivo', 'Lograr la LIBERTAD FINANCIERA antes de los 60 años: que tus ingresos pasivos (intereses del ahorro, inversiones, rentas y negocios administrados por otro) cubran tus gastos + intereses de deudas + 25% de holgura (mínimo \$800 de hoy), y que no tengas deudas de tarjeta ni de consumo. Si nadie lo logra, gana quien tenga más patrimonio.'],
+    ['🎯 Objetivo', 'Lograr la LIBERTAD FINANCIERA antes de los 60 años: que tus ingresos pasivos (intereses del ahorro, inversiones, rentas y negocios administrados por otro) cubran tus gastos + intereses de deudas + 25% de holgura (mínimo \$1.000 de hoy), y que no tengas deudas de tarjeta ni de consumo. Si nadie lo logra, gana quien tenga más patrimonio.'],
     ['🧭 Cómo empieza', 'A los 20 años, con el sueldo básico de Ecuador (\$470), el IESS descontado, sin ahorros y viviendo con tus padres. Los décimos tercero y cuarto llegan en diciembre y septiembre.'],
     ['📅 Cada año', 'Decides en qué gastas tu tiempo y tu dinero: estudiar, capacitarte, mudarte, ahorrar, invertir, pagar deudas, formar una familia, abrir un negocio, comprar propiedades… Al terminar el año se simulan los 12 meses, sube el costo de vida (3% anual) y la vida te lanza un imprevisto u oportunidad.'],
-    ['💵 Dinero', 'Efectivo: no rinde. Ahorro (banco): ~5,5% al año, siempre disponible. Inversión: ~8% promedio, pero cada año puede subir o bajar mucho (todos los jugadores viven el mismo mercado). Lo que te falte para pagar el mes se toma de tus ahorros, luego de tus inversiones y, si no hay, de la tarjeta (28% anual).'],
+    ['💵 Dinero', 'Efectivo: no rinde. Ahorro (banco): ~5% al año, siempre disponible. Inversión: ~7,5% promedio, pero cada año puede subir o bajar mucho (todos los jugadores viven el mismo mercado). Lo que te falte para pagar el mes se toma de tus ahorros, luego de tus inversiones y, si no hay, de la tarjeta (28% anual).'],
     ['💳 Deudas', 'Tarjeta 28%, consumo 16%, auto 12%, hipoteca ~9,5-10,5%. Las deudas caras son el mayor enemigo de la libertad. Se pagan primero las de mayor interés.'],
     ['🏠 Vivienda', 'Con tus padres es barato pero no con pareja y a largo plazo pesa en el ánimo. Alquilar sube con la inflación. Comprar exige entrada y una cuota que no supere el 45% de tus ingresos; la vivienda propia ahorra el arriendo pero cuesta mantenimiento.'],
     ['🏢 Propiedades y negocio', 'Arrendar da ingresos pasivos, pero con vacíos, reparaciones y a veces inquilinos que no pagan. Un negocio rinde más pero es riesgoso y te quita tiempo; con administrador pasa a ser ingreso pasivo.'],
