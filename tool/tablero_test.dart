@@ -178,7 +178,8 @@ void main() {
     check(g.pending != null && g.pending!.kind == 'own', 'cayó en su propiedad');
     check(g.choose('build') && g.level[3] == 1, 'construye una casa');
     check(g.rentOf(3) == (160 * tRentMult[1]).round(), 'renta con 1 casa');
-    check(!g.pending!.opts.firstWhere((o) => o.id == 'build').enabled, 'construcción pareja: no otra casa antes que en las demás');
+    check(!g.canBuild(g.ps[1], 3), 'construcción pareja: no otra casa antes que en las demás');
+    check(g.canBuild(g.ps[1], 11), 'sí puede construir en las otras del grupo');
     for (final s in [3, 11, 30]) {
       g.level[s] = 4;
     }
