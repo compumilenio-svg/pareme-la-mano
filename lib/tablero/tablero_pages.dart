@@ -427,7 +427,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               children: [
                 const Text('Empiezas sin dinero (o con una deuda) y un rol que te da ventajas distintas.\n\n'
                     '1️⃣ Primero tira un dado: 1-3 eres 💼 Empleado, 4-6 eres 🚀 Emprendedor. Luego, en tu turno, toca 🎲 para tirar los dados.\n'
-                    '2️⃣ Elige cómo avanzar: la SUMA de los dos dados o solo UNO de ellos. ¡Así puedes apuntar a la casilla que quieres!\n'
+                    '2️⃣ Tu ficha avanza sola la suma de los dos dados. Al caer en una casilla sale su tarjeta: se da la vuelta y te muestra tus opciones.\n'
                     '3️⃣ Aprovecha tu rol: el empleado cobra en la salida; el emprendedor puede abrir un negocio con descuento.\n'
                     '4️⃣ Cada vez que pasas por 🏁 es fin de mes: cobras y pagas gastos.\n'
                     '5️⃣ Ahorra, invierte, compra propiedades y negocios para que ganen dinero por ti.\n\n'
@@ -515,6 +515,10 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
       dieB = g.d2;
       busy = false;
     });
+    if (g.phase == 'move' && !g.me.bot) {
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (mounted) await _move('sum');
+    }
   }
 
   Future<void> _move(String opt) async {
@@ -567,44 +571,81 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
 
   Future<void> _decide() async {
     var guard = 0;
+    var firstCard = true;
     while (mounted && g.pending != null && !g.over && !g.me.bot && guard++ < 40) {
       final pd = g.pending!;
+      final flip = firstCard;
+      firstCard = false;
+      final sq = tSquares[g.me.pos];
       final id = await showDialog<String>(
         context: context,
         barrierDismissible: false,
-        builder: (c) => AlertDialog(
-          title: Text(pd.title),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(pd.text),
-                if (pd.lesson != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: const Color(0xFFFFF4CC), borderRadius: BorderRadius.circular(12)),
-                    child: Text('💡 ${pd.lesson}'),
-                  ),
+        builder: (c) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(14),
+          child: _FlipCard(
+            flip: flip,
+            front: Container(
+              height: 280,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: _kindColor(sq.kind),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: _pc[g.cur % 4], width: 5),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(sq.emoji, style: const TextStyle(fontSize: 84)),
+                  const SizedBox(height: 8),
+                  Text(sq.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.black87)),
+                  const SizedBox(height: 6),
+                  Text('${g.me.token} ${g.me.name} cayó aquí',
+                      style: const TextStyle(fontSize: 14, color: Colors.black54)),
                 ],
-                const SizedBox(height: 10),
-                Text('💵 Efectivo: ${tMoney(g.me.cash)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                for (final o in pd.opts)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: o.id == 'end'
-                          ? OutlinedButton(onPressed: () => Navigator.pop(c, 'end'), child: Text(o.label))
-                          : FilledButton(
-                              onPressed: o.enabled ? () => Navigator.pop(c, o.id) : null,
-                              child: Text(o.label, textAlign: TextAlign.center),
-                            ),
-                    ),
-                  ),
-              ],
+              ),
+            ),
+            back: Container(
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+              padding: const EdgeInsets.all(18),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(pd.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 8),
+                    Text(pd.text),
+                    if (pd.lesson != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration:
+                            BoxDecoration(color: const Color(0xFFFFF4CC), borderRadius: BorderRadius.circular(12)),
+                        child: Text('💡 ${pd.lesson}'),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Text('💵 Efectivo: ${tMoney(g.me.cash)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    for (final o in pd.opts)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: o.id == 'end'
+                              ? OutlinedButton(onPressed: () => Navigator.pop(c, 'end'), child: Text(o.label))
+                              : FilledButton(
+                                  onPressed: o.enabled ? () => Navigator.pop(c, o.id) : null,
+                                  child: Text(o.label, textAlign: TextAlign.center),
+                                ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -805,14 +846,7 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
     );
   }
 
-  List<String> _moveOpts() {
-    final seen = <int>{};
-    final res = <String>[];
-    for (final o in ['sum', 'a', 'b']) {
-      if (seen.add(g.stepsFor(o))) res.add(o);
-    }
-    return res;
-  }
+  List<String> _moveOpts() => const ['sum'];
 
   static const _faces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
@@ -848,22 +882,6 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               ),
             ),
           ),
-          if (g.phase == 'move' && !busy && !p.bot) ...[
-            const Text('Elige cómo avanzar:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              children: [
-                for (final o in _moveOpts())
-                  FilledButton.tonal(
-                    onPressed: () => _move(o),
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-                    child: Text('${g.stepsFor(o)} → ${tSquares[g.destFor(o)].emoji}',
-                        style: const TextStyle(fontWeight: FontWeight.w900)),
-                  ),
-              ],
-            ),
-          ],
           if (g.phase == 'setup' && !p.bot && !busy) ...[
             const Text('Tira el dado para saber tu rol:\n1-3 💼 Empleado · 4-6 🚀 Emprendedor',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
@@ -1104,6 +1122,67 @@ class TableroEndPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Tarjeta que se muestra por delante (la casilla) y da la vuelta para
+/// mostrar las opciones.
+class _FlipCard extends StatefulWidget {
+  final bool flip;
+  final Widget front, back;
+  const _FlipCard({required this.flip, required this.front, required this.back});
+  @override
+  State<_FlipCard> createState() => _FlipCardState();
+}
+
+class _FlipCardState extends State<_FlipCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.flip) {
+      Future<void>.delayed(const Duration(milliseconds: 1100), () {
+        if (mounted) _c.forward();
+      });
+    } else {
+      _c.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        if (_c.value == 0) _c.forward();
+      },
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final a = Curves.easeInOut.transform(_c.value) * pi;
+          final showBack = a > pi / 2;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.001)
+              ..rotateY(a),
+            child: showBack
+                ? Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.rotationY(pi),
+                    child: widget.back)
+                : widget.front,
+          );
+        },
       ),
     );
   }
