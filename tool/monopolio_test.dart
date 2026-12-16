@@ -118,7 +118,7 @@ void main() {
     check(st.length == g.ps.length && st.toSet().length == g.ps.length, 'clasificación completa partida $k');
   }
   check(builds > 0, 'los robots construyen alguna vez');
-  check(finished >= games * 0.9, 'terminan las partidas ($finished/$games)');
+  check(finished == games, 'terminan las partidas ($finished/$games)');
   print('Monopolio: $games partidas, $finished terminadas ($byBankrupt por quiebra), $builds construcciones, ronda máxima $maxRound, cárcel (en últimos logs) $jails');
   if (fails > 0) {
     print('Monopolio: $fails fallos');

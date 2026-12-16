@@ -722,7 +722,7 @@ class MGame {
       cur = n;
       guard++;
     } while (!ps[cur].alive && guard < 20);
-    if (maxRounds > 0 && round > maxRounds) {
+    if (round > (maxRounds > 0 ? maxRounds : 250)) {
       _finishByRounds();
       return;
     }

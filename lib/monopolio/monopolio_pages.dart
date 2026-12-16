@@ -179,7 +179,7 @@ class _MonopolioMenuPageState extends State<MonopolioMenuPage> {
               ),
             ]),
             const SizedBox(height: 4),
-            Text(rounds == 0 ? 'Gana el último que no quiebre.' : 'Al terminar las rondas gana quien tenga más patrimonio (dinero + propiedades + casas).',
+            Text(rounds == 0 ? 'Gana el último que no quiebre (máximo 250 rondas; si nadie quiebra gana el mayor patrimonio).' : 'Al terminar las rondas gana quien tenga más patrimonio (dinero + propiedades + casas).',
                 style: TextStyle(color: Colors.grey[700], fontSize: 12)),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -867,7 +867,7 @@ class MonopolioEndPage extends StatelessWidget {
             Text(
               game.ps.where((p) => p.alive).length <= 1
                   ? 'Todos los demás quebraron.'
-                  : 'Se terminaron las ${game.maxRounds} rondas y gana quien tiene más patrimonio (dinero + propiedades + casas).',
+                  : 'Se terminaron las ${game.maxRounds > 0 ? game.maxRounds : 250} rondas y gana quien tiene más patrimonio (dinero + propiedades + casas).',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
