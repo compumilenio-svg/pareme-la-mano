@@ -417,7 +417,7 @@ class TGame {
   /// Lo que te faltará de efectivo al llegar el fin de mes (0 si te alcanza).
   int monthShortfall(TPlayer p) {
     final inc = netSalaryNow(p) + passiveNow(p);
-    final need = monthBillNow(p) - inc - max(0, p.cash);
+    final int need = monthBillNow(p) - inc - (p.cash > 0 ? p.cash : 0);
     return need > 0 ? need : 0;
   }
 
