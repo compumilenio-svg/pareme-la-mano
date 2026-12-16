@@ -271,7 +271,7 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
             if (ps.length < 4)
               TextButton.icon(
                 onPressed: () => setState(() => ps.add(_Setup('Jugador ${ps.length + 1}', false, 'equilibrado',
-                    _tokens.firstWhere((t) => !ps.any((q) => q.token == t)))))),
+                    _tokens.firstWhere((t) => !ps.any((q) => q.token == t))))),
                 icon: const Icon(Icons.add),
                 label: const Text('Añadir jugador'),
               ),
