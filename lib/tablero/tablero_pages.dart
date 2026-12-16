@@ -116,8 +116,9 @@ class _TableroMenuPageState extends State<TableroMenuPage> {
                 gradient: const LinearGradient(colors: [Color(0xFF00695C), Color(0xFF1565C0)]),
               ),
               child: const Text(
-                '🎲 Empiezas SIN dinero y sin empleo. Tira los dados y avanza por el tablero: '
-                'busca un 💼 empleo, ahorra en el 🏦 banco, pide un 💳 préstamo, compra 🏠 propiedades y 🏪 negocios, '
+                '🎲 Empiezas de cero: un dado decide tu rol. 1-3 💼 Empleado (sueldo, pero esperas un mes para cobrar); '
+                '4-6 🚀 Emprendedor (el banco te presta dinero, pero empiezas con deuda). Tira los dados y avanza por el tablero: '
+                'ahorra en el 🏦 banco, pide un 💳 préstamo, compra 🏠 propiedades y 🏪 negocios, '
                 'invierte en la 📈 bolsa y cobra rentas cuando otros caen en tus casillas.\n\n'
                 'Cada vuelta por la 🏁 salida es un mes: cobras y pagas gastos. '
                 'Gana quien logre la libertad financiera o tenga más patrimonio al final.',
@@ -217,6 +218,8 @@ class TableroHelpPage extends StatelessWidget {
   static const List<String> _rules = [
     '🎯 Objetivo|Lograr la LIBERTAD FINANCIERA: que tus ingresos pasivos (rentas, negocios, intereses) paguen todos tus gastos. '
         'Si nadie lo logra, gana quien tenga más patrimonio (todo lo que tienes menos lo que debes) al terminar los turnos.',
+    '🎭 Tu rol|Al empezar tiras un dado: 1-3 eres 💼 EMPLEADO (tienes sueldo fijo pero empiezas sin dinero y debes esperar un mes para cobrar); '
+        '4-6 eres 🚀 EMPRENDEDOR (el banco te presta \$1.500 para empezar, pero comienzas con deuda). Cada casilla da algo distinto según tu rol.',
     '🎲 Tu turno|Tira los dos dados y elige: avanzar la suma o solo uno de los dos dados (se marcan las casillas posibles). Luego haces lo que diga la casilla: comprar, pagar, ahorrar, pedir un préstamo…',
     '🏁 La salida es el fin de mes|Cada vez que pasas por la salida cobras sueldo, rentas y ganancias, y pagas alimentación, arriendo, transporte, '
         'seguros e intereses. Si no te alcanza, el juego usa tus ahorros… o te endeudas al 10% mensual. ¡Por eso conviene ahorrar!',
@@ -263,9 +266,12 @@ class TableroHelpPage extends StatelessWidget {
                 child: ListTile(
                   leading: Text(s.emoji, style: const TextStyle(fontSize: 28)),
                   title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(s.ownable
-                      ? '${s.desc}\nPrecio ${tMoney(s.cost)} · ingreso ≈${tMoney(s.income)}/mes'
-                      : s.desc),
+                  subtitle: Text((s.ownable
+                          ? '${s.desc}\nPrecio ${tMoney(s.cost)} · ingreso ≈${tMoney(s.income)}/mes'
+                          : s.desc) +
+                      (tRoleNotes[s.kind] != null
+                          ? '\n💼 ${tRoleNotes[s.kind]![0]}\n🚀 ${tRoleNotes[s.kind]![1]}'
+                          : '')),
                 ),
               ),
           ],
@@ -332,10 +338,10 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Empiezas sin dinero y sin empleo.\n\n'
-                    '1️⃣ Toca 🎲 para tirar los dados.\n'
+                const Text('Empiezas sin dinero (o con una deuda) y un rol que te da ventajas distintas.\n\n'
+                    '1️⃣ Primero tira un dado: 1-3 eres 💼 Empleado, 4-6 eres 🚀 Emprendedor. Luego, en tu turno, toca 🎲 para tirar los dados.\n'
                     '2️⃣ Elige cómo avanzar: la SUMA de los dos dados o solo UNO de ellos. ¡Así puedes apuntar a la casilla que quieres!\n'
-                    '3️⃣ Busca primero 💼 Empleo (está justo después de la salida) o 🛠️ Trabajo extra.\n'
+                    '3️⃣ Aprovecha tu rol: el empleado cobra en la salida; el emprendedor puede abrir un negocio con descuento.\n'
                     '4️⃣ Cada vez que pasas por 🏁 es fin de mes: cobras y pagas gastos.\n'
                     '5️⃣ Ahorra, invierte, compra propiedades y negocios para que ganen dinero por ti.\n\n'
                     'Toca cualquier casilla del tablero para ver qué es. El botón ❓ explica todo.'),
@@ -358,6 +364,50 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
         await sp.setBool('tab_intro_off', true);
       } catch (_) {}
     }
+  }
+
+  Future<void> _rollRole() async {
+    if (busy || g.phase != 'setup' || g.me.bot) return;
+    setState(() => busy = true);
+    Sfx.play('dice');
+    for (var i = 0; i < 6; i++) {
+      setState(() => dieA = _rnd.nextInt(6) + 1);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    }
+    if (!mounted) return;
+    final p = g.me;
+    g.rollRole();
+    setState(() {
+      dieA = p.roleDie;
+      dieB = 0;
+      busy = false;
+    });
+    final emp = p.role == 'emp';
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: Text(emp ? '💼 ¡Eres EMPLEADO!' : '🚀 ¡Eres EMPRENDEDOR!'),
+        content: Text(emp
+            ? 'Sacaste ${p.roleDie}. Tienes un trabajo con sueldo fijo, pero empiezas SIN dinero: '
+                'tendrás que esperar una vuelta (un mes) hasta pasar por la salida para cobrar.\n\n'
+                'Ventajas: sueldo seguro, crédito y entrada de solo 10% para propiedades, seguro de salud barato.\n'
+                'Cada casilla del tablero te da algo distinto según tu rol: tócalas para verlo.'
+            : 'Sacaste ${p.roleDie}. Pediste un crédito de \$1.500 al banco para emprender: tienes dinero para arrancar, '
+                'pero empiezas con una DEUDA que paga intereses cada mes.\n\n'
+                'Ventajas: 15% de descuento al comprar negocios, trabajo freelance mejor pagado, y tus estudios mejoran tus negocios.\n'
+                'Cada casilla del tablero te da algo distinto según tu rol: tócalas para verlo.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('¡Vamos!'))],
+      ),
+    );
+    if (!mounted) return;
+    g.runBots();
+    _syncVis();
+    setState(() {
+      dieA = 0;
+      dieB = 0;
+      handoff = humans > 1 && !g.me.bot;
+    });
   }
 
   Future<void> _roll() async {
@@ -508,6 +558,12 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(s.desc),
+            if (tRoleNotes[s.kind] != null) ...[
+              const SizedBox(height: 8),
+              Text('💼 Empleado: ${tRoleNotes[s.kind]![0]}', style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 3),
+              Text('🚀 Emprendedor: ${tRoleNotes[s.kind]![1]}', style: const TextStyle(fontSize: 13)),
+            ],
             if (s.ownable) ...[
               const SizedBox(height: 8),
               Text('Precio: ${tMoney(s.cost)}\nIngreso mensual: ≈${tMoney(s.income)}\nSi otro cae aquí paga: ${tMoney(s.landing)}'),
@@ -656,12 +712,12 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('${p.name}${p.jail > 0 ? ' ⛓️' : ''}',
+          Text('${p.name}${p.role == 'emp' ? ' 💼' : (p.role == 'ent' ? ' 🚀' : '')}${p.jail > 0 ? ' ⛓️' : ''}',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _pc[g.cur % 4])),
-          Text('Turno ${min(g.round, g.rounds)}/${g.rounds}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          Text(g.phase == 'setup' ? 'Elige tu rol' : 'Turno ${min(g.round, g.rounds)}/${g.rounds}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 4),
           if (dieA > 0)
-            Text('${_faces[dieA]} ${_faces[dieB]}', style: const TextStyle(fontSize: 42, height: 1.1)),
+            Text(dieB > 0 ? '${_faces[dieA]} ${_faces[dieB]}' : _faces[dieA], style: const TextStyle(fontSize: 42, height: 1.1)),
           Expanded(
             child: SingleChildScrollView(
               reverse: true,
@@ -690,6 +746,15 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
                         style: const TextStyle(fontWeight: FontWeight.w900)),
                   ),
               ],
+            ),
+          ],
+          if (g.phase == 'setup' && !p.bot && !busy) ...[
+            const Text('Tira el dado para saber tu rol:\n1-3 💼 Empleado · 4-6 🚀 Emprendedor',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            FilledButton.icon(
+              onPressed: _rollRole,
+              icon: const Text('🎲', style: TextStyle(fontSize: 20)),
+              label: const Text('Tirar para el rol', style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
           if (canRoll)
@@ -766,7 +831,8 @@ class _TableroPlayPageState extends State<TableroPlayPage> {
               chip('🏦 ${tMoney(p.savings)}'),
               chip('💳 ${tMoney(p.debt)}'),
               chip('⚖️ ${tMoney(g.netWorth(p))}'),
-              chip(p.employed ? '💼 Con empleo' : '💼 Sin empleo'),
+              chip(p.role == 'emp' ? '💼 Empleado' : (p.role == 'ent' ? '🚀 Emprendedor' : '🎲 Sin rol')),
+              chip(p.employed ? '✅ Con sueldo' : '⛔ Sin sueldo'),
               chip('🪪 ${p.credit}'),
             ]),
             const SizedBox(height: 8),

@@ -45,6 +45,10 @@ void invariants(TGame g, String tag) {
 
 /// Política simple para un humano de prueba.
 void humanTurn(TGame g) {
+  if (g.phase == 'setup') {
+    g.rollRole();
+    return;
+  }
   g.roll();
   if (g.phase == 'move') {
     var pick = 'sum';
@@ -89,8 +93,35 @@ void main() {
   // --- Inicio sin dinero
   {
     final g = mk(1, n: 2, humans: 2);
-    check(g.me.cash == 0 && !g.me.employed && g.me.debt == 0, 'se empieza sin dinero ni empleo');
-    check(g.phase == 'roll' && g.round == 1, 'estado inicial');
+    check(g.phase == 'setup' && g.round == 1, 'se empieza eligiendo rol');
+    check(g.me.cash == 0 && g.me.debt == 0, 'se empieza sin dinero');
+    while (g.phase == 'setup') {
+      g.rollRole();
+    }
+    check(g.phase == 'roll' && g.cur == 0, 'tras los roles empieza el juego');
+    for (final p in g.ps) {
+      check(p.role == 'emp' || p.role == 'ent', 'cada jugador tiene rol');
+      if (p.roleDie <= 3) {
+        check(p.role == 'emp' && p.employed && p.cash == 0 && p.debt == 0, 'empleado: con trabajo, sin dinero ni deuda');
+      } else {
+        check(p.role == 'ent' && !p.employed && p.cash == 1500 && p.debt == 1500, 'emprendedor: dinero y deuda');
+      }
+    }
+    var emps = 0, ents = 0;
+    for (var s = 1; s <= 60; s++) {
+      final h = mk(s, n: 2, humans: 2);
+      while (h.phase == 'setup') {
+        h.rollRole();
+      }
+      for (final p in h.ps) {
+        if (p.role == 'emp') {
+          emps++;
+        } else {
+          ents++;
+        }
+      }
+    }
+    check(emps > 30 && ents > 30, 'los dos roles deben salir ($emps/$ents)');
   }
 
   // --- Partidas completas solo con robots
@@ -149,7 +180,7 @@ void main() {
     var bad = 0;
     for (final act in acts) {
       if (!b.apply(act)) bad++;
-      if (act == 'end') b.runBots();
+      if (act == 'end' || act == 'r') b.runBots();
     }
     check(bad == 0, 'seed $seed: acciones no repetibles ($bad)');
     check(a.over == b.over && a.round == b.round, 'seed $seed: repetición debe terminar igual');

@@ -18,6 +18,21 @@ const int tStaffCost = 400;
 const int tStaffGain = 90;
 const double tTaxRate = 0.15;
 const Map<String, int> tPremium = {'salud': 35, 'negocio': 60, 'legal': 25};
+const Map<String, List<String>> tRoleNotes = {
+  'start': ['Tu sueldo llega aquí cada mes.', 'Aquí se liquidan las ganancias de tus negocios.'],
+  'job': ['Pides un ascenso: tu sueldo sube \$40 (hasta 3 veces).', 'Si tu negocio no despega, puedes emplearte.'],
+  'gig': ['Horas extra: +\$220.', 'Cliente freelance: +\$300.'],
+  'bank': ['Ahorra una parte de tu sueldo cada mes.', 'Guarda un colchón para los meses malos del negocio.'],
+  'loan': ['Tu sueldo respalda el crédito (+\$800 de límite).', 'Tu negocio respalda el crédito (+\$800 de límite).'],
+  'edu': ['Tu sueldo sube 20% por cada nivel.', 'Tus negocios ganan 10% más por cada nivel.'],
+  'prop': ['Con sueldo fijo el banco pide solo 10% de entrada.', 'Entrada del 20% para comprar con crédito.'],
+  'biz': ['Pagas el precio completo.', '15% de descuento: conoces el negocio.'],
+  'tax': ['Tu empresa declara tu sueldo: solo puedes pagar todo, y deduces 20% si tienes seguro de salud o estudios.', 'Tú declaras tus ingresos: evadir es tentador, pero muy arriesgado.'],
+  'health': ['La seguridad social baja la consulta a \$60.', 'Sin seguro pagas \$150.'],
+  'ins': ['El seguro de salud te cuesta solo \$15 al mes.', 'El seguro del negocio te protege de incendios y ciberataques.'],
+  'event': ['Puede haber despidos o ascensos.', 'Puede irse un cliente o llegar un gran contrato.'],
+};
+
 const Map<String, String> tInsName = {'salud': '🩺 Seguro de salud', 'negocio': '🏢 Seguro del negocio', 'legal': '⚖️ Seguro legal'};
 
 class TSq {
@@ -137,6 +152,8 @@ class TLoan {
 
 class TPlayer {
   String name;
+  String role = ''; // emp | ent
+  int roleDie = 0;
   final bool bot;
   final String style; // ahorrador | equilibrado | arriesgado
   int cash = 0, savings = 0, pos = 0;
@@ -194,7 +211,7 @@ class TGame {
   final List<TPlayer> ps;
   int round = 1;
   int cur = 0;
-  String phase = 'roll'; // roll | decide | over
+  String phase = 'setup'; // setup | roll | move | decide | over
   TPending? pending;
   int d1 = 0, d2 = 0;
   final List<String> turnLog = [];
@@ -251,7 +268,21 @@ class TGame {
   int creditLimit(TPlayer p) {
     if (p.noLoan > 0) return 0;
     final used = p.loans.where((l) => l.kind != 'hipoteca').fold<int>(0, (a, l) => a + l.principal);
-    return max(0, (p.credit - 350) * 12 - used);
+    final back = (p.employed ? 800 : 0) + (p.biz.isNotEmpty ? 800 : 0);
+    return max(0, (p.credit - 350) * 12 + back - used);
+  }
+
+  int prem(TPlayer p, String k) => (k == 'salud' && p.employed) ? 15 : tPremium[k]!;
+  int price(TPlayer p, int sq) {
+    final c = tSquares[sq].cost;
+    return tSquares[sq].kind == 'biz' && p.role == 'ent' ? (c * 0.85).round() : c;
+  }
+
+  double downRate(TPlayer p, int sq) => tSquares[sq].kind == 'prop' && p.employed ? 0.10 : 0.20;
+  int taxDue(TPlayer p) {
+    var d = (p.taxBase * tTaxRate).round();
+    if (p.employed && (p.ins.contains('salud') || p.edu > 0)) d = (d * 0.8).round();
+    return d;
   }
 
   double loanRate(TPlayer p) => max(0.02, 0.03 + (700 - p.credit) / 1000 * 0.02);
@@ -261,7 +292,7 @@ class TGame {
     e += p.car ? tCarCost : tTransport;
     if (!p.hasHome) e += tRent;
     for (final i in p.ins) {
-      e += tPremium[i]!;
+      e += prem(p, i);
     }
     return e;
   }
@@ -288,6 +319,7 @@ class TGame {
     final t = tSquares[s];
     var v = (t.income + (p.biz[s] ?? 0) * tStaffGain).toDouble();
     if (pandemic > 0 && (s == 14 || s == 6)) v *= 0.5;
+    v *= 1 + 0.1 * p.edu;
     if (bigSales > 0) v *= 1.4;
     if (badSales > 0) v *= 0.6;
     return v.round();
@@ -308,6 +340,7 @@ class TGame {
 
   /// Repite una acción registrada. Devuelve false si no era válida.
   bool apply(String a) {
+    if (a == 'r') return rollRole();
     if (a == 'roll') return roll();
     if (a.startsWith('m:')) return move(a.substring(2));
     if (a == 'end') return endTurn();
@@ -401,6 +434,36 @@ class TGame {
   // ------------------------------------------------------------------
   // Dados y movimiento
   // ------------------------------------------------------------------
+  /// Al empezar: un dado decide el rol. 1-3 = empleado, 4-6 = emprendedor.
+  bool rollRole() {
+    if (phase != 'setup') return false;
+    final p = me;
+    _rec('r');
+    final d = rng.nextInt(6) + 1;
+    p.roleDie = d;
+    d1 = d;
+    d2 = 0;
+    if (d <= 3) {
+      p.role = 'emp';
+      p.employed = true;
+      _say('🎲 ${p.name} sacó $d: ¡EMPLEADO! Tiene trabajo, pero sin dinero: cobrará al pasar por la salida (en un mes).');
+    } else {
+      p.role = 'ent';
+      p.cash = 1500;
+      p.loans.add(TLoan(1500, 0.025, 'banco'));
+      _say('🎲 ${p.name} sacó $d: ¡EMPRENDEDOR! Pidió un crédito de ${tMoney(1500)} al banco para empezar: tiene dinero, pero también una deuda.');
+    }
+    p.history
+      ..clear()
+      ..add(netWorth(p));
+    cur++;
+    if (cur >= ps.length) {
+      cur = 0;
+      phase = 'roll';
+    }
+    return true;
+  }
+
   bool roll() {
     if (phase != 'roll') return false;
     final p = me;
@@ -456,9 +519,9 @@ class TGame {
       salary = ((tSalary * (1 + 0.2 * p.edu)) + p.bonusSalary).round();
       _income(p, salary);
       p.report.add('💼 Sueldo: +${tMoney(salary)}');
-    } else {
+    } else if (p.biz.isEmpty) {
       _income(p, tSubsidy);
-      p.report.add('🪙 Subsidio de desempleo: +${tMoney(tSubsidy)} (consigue un empleo en 💼)');
+      p.report.add('🪙 Subsidio de desempleo: +${tMoney(tSubsidy)} (consigue un empleo en 💼 o abre un negocio)');
     }
     var passive = 0;
     for (final s in p.props) {
@@ -494,8 +557,8 @@ class TGame {
       p.report.add('🏘️ Arriendo: -${tMoney(tRent)} (compra casa o depto y no pagarás)');
     }
     for (final i in p.ins) {
-      out += tPremium[i]!;
-      p.report.add('${tInsName[i]}: -${tMoney(tPremium[i]!)}');
+      out += prem(p, i);
+      p.report.add('${tInsName[i]}: -${tMoney(prem(p, i))}');
     }
     var interest = 0;
     for (final l in p.loans) {
@@ -524,7 +587,7 @@ class TGame {
     }
     final ok = _pay(p, due, 'los gastos del mes');
     if (!ok) return false;
-    final net = salary + passive + (p.employed ? 0 : tSubsidy) - due;
+    final net = salary + passive + (p.employed || p.biz.isNotEmpty ? 0 : tSubsidy) - due;
     p.report.add('= Balance del mes: ${net >= 0 ? '+' : ''}${tMoney(net)}');
     if (p.loans.every((l) => l.kind != 'emergencia') && p.cash >= 0) p.credit = min(850, p.credit + 8);
     p.history.add(netWorth(p));
@@ -547,25 +610,35 @@ class TGame {
         break;
       case 'job':
         if (p.employed) {
-          pending = const TPending('job', '💼 Empleo', 'Ya tienes empleo. Estudiar en 🎓 sube tu sueldo.', [TOpt('end', 'Seguir')]);
+          if (p.bonusSalary < 120) {
+            p.bonusSalary += 40;
+            _say('💼 ¡Buen desempeño! Te dan un ascenso: tu sueldo sube ${tMoney(40)} al mes.');
+          } else {
+            _say('💼 Ya llegaste al máximo de ascensos en este puesto. Estudia en 🎓 para subir más.');
+          }
         } else {
           final sal = tSalary + p.bonusSalary;
           pending = TPending('job', '💼 ¡Hay un empleo!',
-              'Te ofrecen un puesto con sueldo de ${tMoney(sal)} cada mes (cuando pases por la salida). ¿Lo tomas?',
+              p.role == 'ent'
+                  ? 'Tu emprendimiento puede tardar en dar frutos. Te ofrecen un puesto con sueldo de ${tMoney(sal)} al mes. ¿Te empleas?'
+                  : 'Te ofrecen un puesto con sueldo de ${tMoney(sal)} cada mes (cuando pases por la salida). ¿Lo tomas?',
               [TOpt('job', '✅ Tomar el empleo'), TOpt('end', 'No, gracias')],
-              lesson: 'Un sueldo fijo es tu primer ingreso: con él puedes ahorrar, pedir crédito e invertir.');
+              lesson: 'Un sueldo fijo es seguridad; un negocio da libertad pero riesgo. Muchos combinan los dos.');
         }
         break;
       case 'gig':
-        _income(p, tGigPay);
-        _say('🛠️ Hiciste un trabajo extra y ganaste ${tMoney(tGigPay)}. (Ingreso activo: solo ganas si trabajas.)');
+        final gp = p.role == 'ent' ? 300 : tGigPay;
+        _income(p, gp);
+        _say(p.role == 'ent'
+            ? '🛠️ Un cliente te contrata por tu cuenta: +${tMoney(gp)}. (Ingreso activo: solo ganas si trabajas.)'
+            : '🛠️ Hiciste horas extra y ganaste ${tMoney(gp)}. (Ingreso activo: solo ganas si trabajas.)');
         break;
       case 'shop':
         _say('🛒 Compras del súper: -${tMoney(80)}.');
         _pay(p, 80, 'las compras');
         break;
       case 'health':
-        final c = p.ins.contains('salud') ? 20 : 150;
+        final c = p.ins.contains('salud') ? 20 : (p.employed ? 60 : 150);
         _say(p.ins.contains('salud') ? '🏥 Consulta médica: tu seguro cubre casi todo (-${tMoney(c)}).' : '🏥 Consulta médica sin seguro: -${tMoney(c)}.');
         _pay(p, c, 'la consulta');
         break;
@@ -647,10 +720,19 @@ class TGame {
   }
 
   void _taxLanding(TPlayer p) {
-    final due = (p.taxBase * tTaxRate).round();
+    final due = taxDue(p);
+    final ded = p.employed && (p.ins.contains('salud') || p.edu > 0);
     if (due <= 0) {
       _say('🧾 No tienes ingresos que declarar. Nada que pagar.');
       p.taxBase = 0;
+      return;
+    }
+    if (p.employed) {
+      pending = TPending('tax', '🧾 Declaración de impuestos',
+          'Desde la última declaración ganaste ${tMoney(p.taxBase)}. El impuesto es ${tMoney(due)} (15%${ded ? ', con 20% de deducción por tu seguro de salud o estudios' : ''}).\n\n'
+          'Como empleado, tu empresa ya reportó tu sueldo: solo puedes pagar todo.',
+          [TOpt('taxfull', '✅ Pagar (${tMoney(due)})')],
+          lesson: 'Los gastos de salud y educación pueden deducirse legalmente: ¡es la forma correcta de pagar menos!');
       return;
     }
     pending = TPending('tax', '🧾 Declaración de impuestos',
@@ -734,7 +816,7 @@ class TGame {
         lesson = 'Un seguro cambia un gran riesgo por un pequeño pago mensual.';
         for (final k in tPremium.keys) {
           final has = p.ins.contains(k);
-          opts.add(TOpt('ins_$k', has ? '❌ Cancelar ${tInsName[k]}' : '✅ Contratar ${tInsName[k]} (${tMoney(tPremium[k]!)}/mes)'));
+          opts.add(TOpt('ins_$k', has ? '❌ Cancelar ${tInsName[k]}' : '✅ Contratar ${tInsName[k]} (${tMoney(prem(p, k))}/mes)'));
         }
         break;
     }
@@ -747,12 +829,13 @@ class TGame {
     final o = owner[p.pos];
     final me_ = ps.indexOf(p);
     if (o == null) {
-      final down = (s.cost * 0.2).round();
+      final pr = price(p, p.pos);
+      final down = (pr * downRate(p, p.pos)).round();
       pending = TPending('buy', '${s.emoji} ${s.name}',
-          '${s.desc}\n\nPrecio: ${tMoney(s.cost)} · te dará ≈${tMoney(s.income)} cada mes · si otro jugador cae aquí, te paga ${tMoney(s.landing)}.',
+          '${s.desc}\n\nPrecio: ${tMoney(pr)}${pr < s.cost ? ' (¡15% de descuento por ser emprendedor!)' : ''} · te dará ≈${tMoney(s.income)} cada mes · si otro jugador cae aquí, te paga ${tMoney(s.landing)}.',
           [
-            TOpt('buy', '💵 Comprar al contado (${tMoney(s.cost)})', enabled: p.cash >= s.cost),
-            TOpt('mort', '🏦 Comprar con crédito (entrada ${tMoney(down)})', enabled: p.cash >= down && p.noLoan == 0),
+            TOpt('buy', '💵 Comprar al contado (${tMoney(pr)})', enabled: p.cash >= pr),
+            TOpt('mort', '🏦 Comprar con crédito (entrada ${tMoney(down)}, ${(downRate(p, p.pos) * 100).round()}%)', enabled: p.cash >= down && p.noLoan == 0),
             const TOpt('end', 'No comprar'),
           ],
           lesson: s.kind == 'prop'
@@ -865,12 +948,20 @@ class TGame {
       case 'despido':
         if (p.employed) {
           p.employed = false;
+        } else if (p.biz.isNotEmpty) {
+          _say('📭 Se va tu mejor cliente: pierdes parte de tus ventas.');
+          _pay(p, 250, 'la pérdida de tu cliente');
         } else {
-          _say('$tag: no tenías empleo, así que nada cambia.');
+          _say('$tag: no tenías empleo ni negocio, así que nada cambia.');
         }
         break;
       case 'ascenso':
-        if (p.employed) p.bonusSalary += 80;
+        if (p.employed) {
+          p.bonusSalary += 80;
+        } else if (p.biz.isNotEmpty) {
+          _say('🏅 ¡Llega un gran contrato para tu negocio! +${tMoney(300)}.');
+          _income(p, 300);
+        }
         break;
       case 'subsidio':
         _income(p, 200);
@@ -921,15 +1012,16 @@ class TGame {
           p.joy += 2;
           _say('👕 Te das un gusto (-${tMoney(100)}). +2 felicidad.');
         } else {
-          p.cash -= sq.cost;
+          p.cash -= price(p, p.pos);
           _acquire(p, p.pos);
         }
         break;
       case 'mort':
-        final down = (sq.cost * 0.2).round();
+        final pr = price(p, p.pos);
+        final down = (pr * downRate(p, p.pos)).round();
         p.cash -= down;
-        p.loans.add(TLoan(sq.cost - down, 0.02, 'hipoteca', sq: p.pos));
-        _say('🏦 Compraste con crédito: entrada ${tMoney(down)} y deuda de ${tMoney(sq.cost - down)} al 2% mensual.');
+        p.loans.add(TLoan(pr - down, 0.02, 'hipoteca', sq: p.pos));
+        _say('🏦 Compraste con crédito: entrada ${tMoney(down)} y deuda de ${tMoney(pr - down)} al 2% mensual.');
         _acquire(p, p.pos);
         break;
       case 'vac':
@@ -966,14 +1058,14 @@ class TGame {
         p.carValue = 0;
         break;
       case 'taxfull':
-        final due = (p.taxBase * tTaxRate).round();
+        final due = taxDue(p);
         _pay(p, due, 'los impuestos');
         p.taxPaid += due;
         p.taxBase = 0;
         _say('🧾 Declaraste todo y pagaste ${tMoney(due)}. ¡Buen ciudadano!');
         break;
       case 'taxhalf':
-        final due = (p.taxBase * tTaxRate).round();
+        final due = taxDue(p);
         final half = (due / 2).round();
         _pay(p, half, 'los impuestos');
         p.taxPaid += half;
@@ -1073,7 +1165,7 @@ class TGame {
             _say('❌ Cancelaste el ${tInsName[k]}.');
           } else {
             p.ins.add(k);
-            _say('✅ Contrataste el ${tInsName[k]}: ${tMoney(tPremium[k]!)} al mes.');
+            _say('✅ Contrataste el ${tInsName[k]}: ${tMoney(prem(p, k))} al mes.');
           }
           keep = true;
         }
@@ -1175,7 +1267,7 @@ class TGame {
     var v = 0.0;
     switch (s.kind) {
       case 'job':
-        v = p.employed ? 0 : 100;
+        v = p.employed ? 5 : (p.role == 'ent' ? (p.biz.isEmpty && p.cash < 500 ? 60 : 0) : 100);
         break;
       case 'gig':
         v = p.cash < 300 ? 45 : 10;
@@ -1206,8 +1298,9 @@ class TGame {
       case 'biz':
         final o = owner[sq];
         if (o == null) {
-          final canBuy = p.cash - s.cost >= buffer ~/ 2;
-          final canMort = p.style != 'ahorrador' && p.cash >= s.cost * 0.2 + buffer ~/ 2 && p.debt < 5000;
+          final pr = price(p, sq);
+          final canBuy = p.cash - pr >= buffer ~/ 2;
+          final canMort = p.style != 'ahorrador' && p.cash >= pr * downRate(p, sq) + buffer ~/ 2 && p.debt < 5000;
           v = canBuy ? 60 : (canMort ? 45 : 0);
         } else if (o == ps.indexOf(p)) {
           v = s.kind == 'biz' && (p.biz[sq] ?? 0) < 2 && p.cash >= tStaffCost + buffer ? 20 : 0;
@@ -1242,6 +1335,10 @@ class TGame {
   }
 
   void _botPlay(TPlayer p) {
+    if (phase == 'setup') {
+      rollRole();
+      return;
+    }
     roll();
     if (phase == 'move') move(_botMove(p));
     var g = 0;
@@ -1260,6 +1357,7 @@ class TGame {
     final buffer = p.style == 'ahorrador' ? 700 : (p.style == 'arriesgado' ? 150 : 400);
     switch (pd.kind) {
       case 'job':
+        if (p.role == 'ent' && (p.biz.isNotEmpty || p.cash >= 500)) return 'end';
         return ok('job') ? 'job' : 'end';
       case 'edu':
         return ok('study') && p.cash >= tEduCost + 100 ? 'study' : 'end';
@@ -1269,13 +1367,14 @@ class TGame {
       case 'import':
         return ok('imp') && p.style == 'arriesgado' && p.cash >= tImportCost + buffer ? 'imp' : 'end';
       case 'tax':
-        return p.style == 'arriesgado' && rng.nextDouble() < 0.3 ? 'taxhalf' : 'taxfull';
+        return ok('taxhalf') && p.style == 'arriesgado' && rng.nextDouble() < 0.3 ? 'taxhalf' : 'taxfull';
       case 'car':
         return 'end';
       case 'buy':
         final s = tSquares[p.pos];
-        if (ok('buy') && p.cash - s.cost >= buffer ~/ 2) return 'buy';
-        if (ok('mort') && p.style != 'ahorrador' && p.cash >= (s.cost * 0.2) + buffer ~/ 2 && p.debt < 5000) return 'mort';
+        final pr = price(p, p.pos);
+        if (ok('buy') && p.cash - pr >= buffer ~/ 2) return 'buy';
+        if (ok('mort') && p.style != 'ahorrador' && p.cash >= (pr * downRate(p, p.pos)) + buffer ~/ 2 && p.debt < 5000) return 'mort';
         return 'end';
       case 'own':
         if (ok('hire') && p.cash >= tStaffCost + buffer) return 'hire';
