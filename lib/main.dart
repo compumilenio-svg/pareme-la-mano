@@ -34,9 +34,15 @@ const firebaseOptions = FirebaseOptions(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Si Firebase aún no está configurado, el Cuarenta (sin conexión) igual funciona.
-  try {
+  // Nunca se bloquea el arranque: si no hay red, la app abre igual a los 4 segundos
+  // y Firebase termina de conectarse en segundo plano.
+  final init = (() async {
     await Firebase.initializeApp(options: firebaseOptions);
     await svc.signIn();
+  })()
+      .catchError((Object _) {});
+  try {
+    await init.timeout(const Duration(seconds: 4));
   } catch (_) {}
   runApp(const ParemeApp());
 }
