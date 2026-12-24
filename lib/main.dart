@@ -16,6 +16,7 @@ import 'billar/billar_pages.dart';
 import 'detective/detective_pages.dart';
 import 'vida/vida_pages.dart';
 import 'monopolio/monopolio_pages.dart';
+import 'ruleta/ruleta_pages.dart';
 import 'penales/penales_pages.dart';
 import 'game_service.dart';
 import 'room_page.dart';
@@ -225,6 +226,17 @@ class MenuPage extends StatelessWidget {
                     'Resuelve misterios: mansiones, casas tenebrosas, museos y trenes · pistas, sospechosos y deducción'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const DetectiveMenuPage()),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Text('🎡', style: TextStyle(fontSize: 32)),
+                title: const Text('Ruleta de retos'),
+                subtitle: const Text(
+                    'Pon el teléfono en la mesa: la flecha gira y señala a una persona que debe cumplir un reto, responder una pregunta, hacer mímica y más.'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RuletaMenuPage()),
                 ),
               ),
             ),

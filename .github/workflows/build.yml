@@ -132,6 +132,8 @@ jobs:
         run: dart run tool/vida_test.dart
       - name: Pruebas del monopolio
         run: dart run tool/monopolio_test.dart
+      - name: Pruebas de la ruleta
+        run: dart run tool/ruleta_test.dart
       - run: flutter build apk --release --obfuscate --split-debug-info=build/symbols
 
       - uses: actions/upload-artifact@v4
